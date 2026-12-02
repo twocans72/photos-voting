@@ -194,6 +194,12 @@ export default function AlbumPage() {
   }
 
   const levels = useMemo(() => (mode === 'mine' || !photos ? mine : communityLevels(photos, all)), [mode, mine, photos, all])
+  // Kachelgrösse: auf der ungefilterten «Wand aller» gedeckelt. Filter und Zähler bleiben bei der
+  // echten Stufe, und sobald nach Stufe gefiltert wird, ist jede Stufe wieder durchgehend gleich gross.
+  const sizes = useMemo(
+    () => (mode === 'mine' || !photos || picked.length > 0 ? levels : communityLevels(photos, all, true)),
+    [mode, photos, picked, levels, all]
+  )
   // Herz UND Stufe; mehrere gewählte Stufen ergänzen sich (ein Foto hat nur eine)
   const shown = useMemo(
     () => (photos || []).filter((p) => (!onlyFav || favs.has(p.id)) && (picked.length === 0 || picked.includes(levels[p.id] || 0))),
@@ -328,7 +334,7 @@ export default function AlbumPage() {
             <p>{picked.length > 0 ? t.noneMatch : t.noFavsHere}</p>
           </div>
         ) : (
-          <Wall photos={shown} levels={levels} mine={mine} favs={favs} canRate={canRate} onRate={rate} onFav={toggleFav} onFocus={setFocusId} />
+          <Wall photos={shown} levels={sizes}mine={mine} favs={favs} canRate={canRate} onRate={rate} onFav={toggleFav} onFocus={setFocusId} />
         )}
       </main>
       <SiteFooter />

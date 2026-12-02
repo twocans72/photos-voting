@@ -34,10 +34,13 @@ export function exifLine(p: Photo): string {
 
 /**
  * Stufe eines Bildes auf der «Wand aller»: aus dem Schnitt aller Stimmen.
- * Damit nicht irgendwann alles gross ist, dürfen höchstens rund 12 % der
- * Bilder die grösste Stufe haben; der Rest davon rutscht eine Stufe tiefer.
+ * Das ist die Stufe, nach der gefiltert und gezählt wird.
+ *
+ * Mit `cap` kommt die Stufe für die Kachelgrösse heraus: Damit nicht irgendwann
+ * alles gross ist, dürfen höchstens rund 12 % der Bilder die grösste Kachel
+ * haben; der Rest davon wird eine Stufe kleiner gezeichnet.
  */
-export function communityLevels(photos: Photo[], all: Stats): Record<string, number> {
+export function communityLevels(photos: Photo[], all: Stats, cap = false): Record<string, number> {
   const levels: Record<string, number> = {}
   const top: { id: string; score: number }[] = []
   for (const p of photos) {
@@ -53,7 +56,7 @@ export function communityLevels(photos: Photo[], all: Stats): Record<string, num
     if (level === 4) top.push({ id: p.id, score: avg * Math.log(n + 1) })
   }
   const max = Math.max(2, Math.ceil(photos.length * 0.12))
-  if (top.length > max) {
+  if (cap && top.length > max) {
     top.sort((a, b) => b.score - a.score)
     for (const t of top.slice(max)) levels[t.id] = 3
   }
