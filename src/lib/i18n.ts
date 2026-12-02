@@ -23,7 +23,7 @@ const de = {
   assetsLoadStatus: (s: number) => `Immich-Status: ${s}`,
 
   // Die vier Stufen
-  names: ['', 'Na ja', 'OK', 'Gutes Foto', 'Love it'],
+  names: ['', 'Na ja', 'Ganz gut', 'Gefällt mir', 'Sackstark'],
 
   // Wand
   wallAll: 'Wand aller',
@@ -134,7 +134,7 @@ const en: T = {
   assetsLoadHint403: 'Immich responded with 403: the API key is missing the "asset.read" permission.',
   assetsLoadStatus: (s) => `Immich status: ${s}`,
 
-  names: ['', 'Not mine', 'OK', 'Nice pic', 'Love it'],
+  names: ['', 'Meh', 'OK', 'Nice pic', 'Love it'],
 
   wallAll: "Everyone's wall",
   wallMine: 'My wall',

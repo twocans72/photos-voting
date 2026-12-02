@@ -21,7 +21,7 @@ export async function GET() {
   return NextResponse.json(rows)
 }
 
-/** Favorit setzen oder entfernen. Ein Herz auf einem unbewerteten Bild setzt «Love it». */
+/** Favorit setzen oder entfernen. Ein Herz auf einem unbewerteten Bild setzt «Sackstark». */
 export async function POST(request: NextRequest) {
   const user = getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })

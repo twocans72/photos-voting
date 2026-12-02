@@ -17,7 +17,7 @@ interface Props {
   onFocus: (id: string) => void
 }
 
-// Grösse einer Kachel in Rastereinheiten je Stufe: [unbewertet, Na ja, OK, Gutes Foto, Love it].
+// Grösse einer Kachel in Rastereinheiten je Stufe: [unbewertet, Na ja, Ganz gut, Gefällt mir, Sackstark].
 // «Na ja» behält seinen Platz und schrumpft innerhalb der Zelle (siehe CSS),
 // so bleibt das Raster immer lückenlos füllbar.
 const SIZE = [1, 1, 1, 2, 3]

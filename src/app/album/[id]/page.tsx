@@ -175,7 +175,7 @@ export default function AlbumPage() {
         .then(async (r) => {
           if (!r.ok) throw r.status
           const data = await r.json()
-          // Ein Herz auf einem unbewerteten Bild hat serverseitig «Love it» gesetzt
+          // Ein Herz auf einem unbewerteten Bild hat serverseitig «Sackstark» gesetzt
           if (data.rating) applyLocal(assetId, 0, data.rating)
         })
         .catch(() => {
