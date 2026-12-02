@@ -23,7 +23,7 @@ const de = {
   assetsLoadStatus: (s: number) => `Immich-Status: ${s}`,
 
   // Die vier Stufen
-  names: ['', 'Nicht meins', 'OK', 'Gutes Foto', 'Love it'],
+  names: ['', 'Na ja', 'OK', 'Gutes Foto', 'Love it'],
 
   // Wand
   wallAll: 'Wand aller',

@@ -14,7 +14,7 @@ export interface Photo {
   }
 }
 
-/** Anzahl Stimmen je Stufe: [Nicht meins, OK, Gutes Foto, Love it] */
+/** Anzahl Stimmen je Stufe: [Na ja, OK, Gutes Foto, Love it] */
 export type Counts = [number, number, number, number]
 export type Stats = Record<string, Counts>
 

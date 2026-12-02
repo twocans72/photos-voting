@@ -37,7 +37,7 @@ interface AlbumDetail {
 
 const LOTTERY_MIN = 5 // wie in src/lib/lottery.ts
 
-const LABELS = ['🤷 Nicht meins', '👍 OK', '🤜🤛 Gutes Foto', '😍 Love it']
+const LABELS = ['🤷 Na ja', '👍 OK', '🤜🤛 Gutes Foto', '😍 Love it']
 
 export default function AdminAlbumDetailPage() {
   const params = useParams()
@@ -89,7 +89,7 @@ export default function AdminAlbumDetailPage() {
 
   const exportCSV = () => {
     const rows = [
-      ['Bild', 'Stimmen', 'Schnitt', 'Nicht meins', 'OK', 'Gutes Foto', 'Love it', 'Favoriten'],
+      ['Bild', 'Stimmen', 'Schnitt', 'Na ja', 'OK', 'Gutes Foto', 'Love it', 'Favoriten'],
       ...stats.map((s) => [s.asset_id, s.n, s.avg, s.c1, s.c2, s.c3, s.c4, s.favs]),
     ]
     const csv = rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\n')

@@ -646,7 +646,7 @@
   transition: filter 0.5s, opacity 0.5s, transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
   transform-origin: center;
 }
-/* «Nicht meins»: das Bild schrumpft in seiner Zelle und verblasst */
+/* «Na ja»: das Bild schrumpft in seiner Zelle und verblasst */
 .tile.lv1 img {
   transform: scale(0.58);
   filter: grayscale(1);
@@ -757,7 +757,7 @@
 .segs span.on {
   background: var(--fresh);
 }
-/* Auf schmalen Kacheln (Handy, «nicht meins») die Knöpfe kleiner */
+/* Auf schmalen Kacheln (Handy, «Na ja») die Knöpfe kleiner */
 @media (max-width: 640px) {
   .tile .round {
     width: 36px;

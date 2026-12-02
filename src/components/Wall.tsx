@@ -17,8 +17,8 @@ interface Props {
   onFocus: (id: string) => void
 }
 
-// Grösse einer Kachel in Rastereinheiten je Stufe: [unbewertet, Nicht meins, OK, Gutes Foto, Love it].
-// «Nicht meins» behält seinen Platz und schrumpft innerhalb der Zelle (siehe CSS),
+// Grösse einer Kachel in Rastereinheiten je Stufe: [unbewertet, Na ja, OK, Gutes Foto, Love it].
+// «Na ja» behält seinen Platz und schrumpft innerhalb der Zelle (siehe CSS),
 // so bleibt das Raster immer lückenlos füllbar.
 const SIZE = [1, 1, 1, 2, 3]
 
@@ -65,7 +65,7 @@ function setTone(tile: HTMLElement) {
   if (tile.dataset.toneFor === key) return
   tile.dataset.toneFor = key
   let tone = 'dark'
-  // «Nicht meins» ist geschrumpft: in der Ecke liegt der dunkle Grund, nicht das Bild
+  // «Na ja» ist geschrumpft: in der Ecke liegt der dunkle Grund, nicht das Bild
   if (!tile.className.includes('lv1')) {
     try {
       const box = tile.getBoundingClientRect()
@@ -154,7 +154,7 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
     // Stufe sonst weiterspringen, und man bekäme etwas anderes als angezeigt.
     const hl = shownHl.current >= 0 ? shownHl.current : holdLevel(Date.now() - p.t)
     stop()
-    // Kurzes Tippen: unbewertet → «Nicht meins», bewertet (egal wie) → Bewertung weg
+    // Kurzes Tippen: unbewertet → «Na ja», bewertet (egal wie) → Bewertung weg
     const value = hl < 0 ? (mine[id] ? 0 : 1) : 2 + hl
     anchor.current = { id, top: e.currentTarget.getBoundingClientRect().top }
     setPopId(id)

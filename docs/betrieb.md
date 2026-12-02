@@ -38,7 +38,7 @@ Neu ist ein Album, das sichtbar geschaltet wurde und noch nie angekündigt war (
 
 ## Stimmen, Favoriten, Konten
 
-- Stimmen: `ratings`, Wert 1–4 (Nicht meins, OK, Gutes Foto, Love it). Mit Konto eine Stimme pro Bild und Konto, ohne Konto eine pro Bild und Geräte-Cookie (`vid`).
+- Stimmen: `ratings`, Wert 1–4 (Na ja, OK, Gutes Foto, Love it). Mit Konto eine Stimme pro Bild und Konto, ohne Konto eine pro Bild und Geräte-Cookie (`vid`).
 - Beim Anmelden wandern die anonymen Stimmen des Geräts ins Konto.
 - Favoriten: `favorites`, nur mit Konto. Ein Herz auf einem unbewerteten Bild setzt «Love it».
 - Anmeldung ohne Passwort: `login_tokens` (Einmal-Link, 30 Minuten), Sitzung in `user_sessions` (Cookie `sid`, 180 Tage).
