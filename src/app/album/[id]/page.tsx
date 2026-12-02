@@ -245,6 +245,7 @@ export default function AlbumPage() {
           <button aria-pressed={mode === 'all'} onClick={() => pickMode('all')}>
             <span className="long">{t.wallAll}</span>
             <span className="short">{t.wallAllShort}</span>
+            {album && <span className="cnt">{t.votes(total)}</span>}
           </button>
           <button aria-pressed={mode === 'mine'} onClick={() => pickMode('mine')}>
             <span className="long">{t.wallMine}</span>

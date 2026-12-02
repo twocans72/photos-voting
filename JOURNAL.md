@@ -7,3 +7,4 @@
 - 18.11.2026 — «Kompass» heisst für Besucher «Schnellbewertung» (Icon vier Pfeile; im Code weiter Kompass). Filter nach Stufe/unbewertet auf der Albumseite. Verlosung neu: `lottery_end` (Enddatum, optional), alle Stimmen zählen, öffentlich sichtbar und ziehbar erst ab 5 Teilnehmern, bei Ablauf mit weniger als 5 automatisch +1 Monat (Tick und Admin-Liste), Logik in `src/lib/lottery.ts`. Admin: Voting-Zeitraum entfernt, Schalter heisst «Bewerten offen».
 - 02.12.2026 — Stufe 1 heisst deutsch neu «Na ja» statt «Nicht meins» (Wand, Admin, CSV-Export); englisch bleibt «Not mine».
 - 02.12.2026 — Deutsche Stufen 2 bis 4 heissen neu «Ganz gut», «Gefällt mir», «Sackstark» (vorher «OK», «Gutes Foto», «Love it»). Englisch Stufe 1 neu «Meh» statt «Not mine», Rest unverändert.
+- 02.12.2026 — Wand-Umschalter: unter «Wand aller» steht klein die Zahl aller Stimmen im Album (`t.votes(total)`, `.seg .cnt`).
