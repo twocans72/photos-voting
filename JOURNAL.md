@@ -10,3 +10,4 @@
 - 02.12.2026 — Wand-Umschalter: unter «Wand aller» steht klein die Zahl aller Stimmen im Album (`t.votes(total)`, `.seg .cnt`).
 - 02.12.2026 — «Wand aller»: Die 12-%-Deckelung gilt nur noch für die Kachelgrösse der ungefilterten Wand (`communityLevels(..., cap)`); Filter und Zähler nehmen die echte Stufe aus dem Schnitt, mit Stufenfilter fällt der Deckel weg.
 - 14.12.2026 — Albumtexte DE/EN im Admin (`title_de/_en`, `description_de/_en`), Immich-Name nur noch Arbeitsname (`photos_…`); Admin-Filter «photos_… und sichtbare» / «Nur sichtbare» / «Alle»; Sichtbar schalten verlangt deutschen Titel. Sync räumt in Immich gelöschte Alben weg (ohne Stimmen/Favoriten gelöscht, sonst `gone_at`); Anlass war ein doppeltes «2026 Svalbard» im Admin. Details: `docs/betrieb.md`.
+- 14.12.2026 — Wand: Bilder werden nicht mehr beschnitten (`object-fit: contain`, oben bündig); 3:2 und Hochformate lassen unten bzw. seitlich dunklen Grund frei. Raster und Kachelformen unverändert.
