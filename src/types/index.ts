@@ -3,6 +3,12 @@ export interface Album {
   immich_id: string
   title: string
   description: string | null
+  // Öffentliche Texte, im Admin gepflegt (title/description = Immich-Stand)
+  title_de: string | null
+  title_en: string | null
+  description_de: string | null
+  description_en: string | null
+  gone_at?: number | null // fehlt seit dann in Immich
   asset_count: number
   cover_asset_id: string | null
   is_visible: number

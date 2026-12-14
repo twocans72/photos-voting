@@ -4,6 +4,21 @@ import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Album } from '@/types'
+import { isPublishable, PUBLISH_PREFIX } from '@/lib/albumText'
+
+type Filter = 'publish' | 'visible' | 'all'
+const FILTERS: [Filter, string][] = [
+  ['publish', `${PUBLISH_PREFIX}… und sichtbare`],
+  ['visible', 'Nur sichtbare'],
+  ['all', 'Alle'],
+]
+
+function matches(album: Album, filter: Filter): boolean {
+  if (filter === 'all') return true
+  if (album.gone_at) return false
+  if (filter === 'visible') return !!album.is_visible
+  return !!album.is_visible || isPublishable(album.title)
+}
 
 // Muss zu LOTTERY_MIN in src/lib/lottery.ts passen (dort serverseitig massgebend)
 const LOTTERY_MIN = 5
@@ -22,6 +37,17 @@ export default function AdminPage() {
   const [syncing, setSyncing] = useState(false)
   const [syncResult, setSyncResult] = useState<string | null>(null)
   const dragItem = useRef<number | null>(null)
+  const [filter, setFilterState] = useState<Filter>('publish')
+
+  useEffect(() => {
+    const saved = localStorage.getItem('adminAlbumFilter')
+    if (saved === 'publish' || saved === 'visible' || saved === 'all') setFilterState(saved)
+  }, [])
+  const setFilter = (f: Filter) => {
+    setFilterState(f)
+    localStorage.setItem('adminAlbumFilter', f)
+  }
+  const shown = albums.filter((a) => matches(a, filter))
 
   const loadAlbums = () => {
     fetch('/api/admin/albums')
@@ -61,26 +87,32 @@ export default function AdminPage() {
   }
 
   const toggleField = async (album: AdminAlbum, field: string, value: boolean) => {
-    await fetch(`/api/admin/albums/${album.id}`, {
+    const res = await fetch(`/api/admin/albums/${album.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ [field]: value }),
     })
+    if (!res.ok) alert((await res.json().catch(() => ({}))).error || 'Fehler beim Speichern')
     loadAlbums()
   }
 
   const handleDragStart = (index: number) => { dragItem.current = index }
 
+  // Gezogen wird in der gefilterten Liste; die ausgeblendeten Alben behalten ihre Plätze.
   const handleDragEnter = (index: number) => {
     if (dragItem.current === null || dragItem.current === index) return
+    const from = dragItem.current
     setAlbums(prev => {
+      const slots = prev.map((a, i) => (matches(a, filter) ? i : -1)).filter((i) => i >= 0)
+      const sub = slots.map((i) => prev[i])
+      const dragged = sub.splice(from, 1)[0]
+      sub.splice(index, 0, dragged)
       const arr = [...prev]
-      const dragged = arr.splice(dragItem.current!, 1)[0]
-      arr.splice(index, 0, dragged)
-      dragItem.current = index
+      slots.forEach((slot, j) => { arr[slot] = sub[j] })
       albumsRef.current = arr
       return arr
     })
+    dragItem.current = index
   }
 
   const handleDragEnd = async () => {
@@ -111,12 +143,27 @@ export default function AdminPage() {
           </button>
           {syncResult && <span className="text-green-400 text-sm">{syncResult}</span>}
           <span className="text-text-muted text-xs ml-4">Zeilen ziehen zum Sortieren</span>
+          <div className="ml-auto flex gap-1">
+            {FILTERS.map(([f, label]) => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={`px-3 py-1 text-xs border transition-colors ${filter === f ? 'border-accent text-accent' : 'border-surface-3 text-text-muted hover:text-text-secondary'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading ? (
           <div className="text-text-muted animate-pulse">Laden...</div>
         ) : albums.length === 0 ? (
           <div className="text-text-muted">Keine Alben gefunden. Synchronisiere zuerst von Immich.</div>
+        ) : shown.length === 0 ? (
+          <div className="text-text-muted">
+            Kein Album passt zum Filter. Alben für die Website in Immich mit «{PUBLISH_PREFIX}» beginnen lassen (z.B. {PUBLISH_PREFIX}island) und neu synchronisieren.
+          </div>
         ) : (
           <div className="space-y-1">
             <div className="grid grid-cols-12 gap-4 px-4 py-2 text-text-muted text-xs uppercase tracking-widest">
@@ -129,7 +176,7 @@ export default function AdminPage() {
               <div className="col-span-3">Verlosung bis</div>
               <div className="col-span-1 text-center">Stimmen</div>
             </div>
-            {albums.map((album, index) => (
+            {shown.map((album, index) => (
               <AlbumRow
                 key={album.id}
                 album={album}
@@ -195,8 +242,16 @@ function AlbumRow({ album, onToggleVisible, onToggleVoting, onToggleLottery, onU
         {album.cover_asset_id && <img src={`/api/proxy/thumbnail/${album.cover_asset_id}`} alt="" className="w-8 h-8 object-cover" />}
       </div>
       <div className="col-span-3">
-        <p className="text-text-primary text-sm font-medium truncate">{album.title}</p>
-        <p className="text-text-muted text-xs">{album.immich_id.slice(0, 8)}...</p>
+        {album.title_de ? (
+          <p className="text-text-primary text-sm font-medium truncate">{album.title_de}</p>
+        ) : (
+          <Link href={`/admin/albums/${album.id}`} className="text-yellow-400 text-sm font-medium hover:underline">Titel fehlt</Link>
+        )}
+        <p className="text-text-muted text-xs truncate">
+          {!!album.gone_at && <span className="text-red-400">Nicht mehr in Immich · </span>}
+          {album.title}
+          {album.title_de && !album.title_en && <span className="text-yellow-400"> · EN fehlt</span>}
+        </p>
       </div>
       <div className="col-span-1 text-center text-text-secondary text-sm">{album.asset_count}</div>
       <div className="col-span-1 flex justify-center">

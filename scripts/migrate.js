@@ -192,6 +192,27 @@ if (!hasColumn('albums', 'lottery_end')) {
   console.log('✅ Migrated albums: added lottery_end column')
 }
 
+// Öffentliche Texte DE/EN, im Admin gepflegt. title/description bleiben der
+// Immich-Stand (dort heissen Alben intern z.B. photos_island). Bestehende Alben
+// übernehmen ihren bisherigen Immich-Text als deutsche Fassung.
+if (!hasColumn('albums', 'title_de')) {
+  db.exec(`
+    ALTER TABLE albums ADD COLUMN title_de TEXT;
+    ALTER TABLE albums ADD COLUMN title_en TEXT;
+    ALTER TABLE albums ADD COLUMN description_de TEXT;
+    ALTER TABLE albums ADD COLUMN description_en TEXT;
+    UPDATE albums SET title_de = title, description_de = description;
+  `)
+  console.log('✅ Migrated albums: added title_de/title_en/description_de/description_en')
+}
+
+// gone_at: Album fehlt seit diesem Zeitpunkt in Immich (ms). Leere Alben räumt
+// der Sync weg; solche mit Stimmen oder Favoriten bleiben ausgeblendet liegen.
+if (!hasColumn('albums', 'gone_at')) {
+  db.exec(`ALTER TABLE albums ADD COLUMN gone_at INTEGER`)
+  console.log('✅ Migrated albums: added gone_at column')
+}
+
 // Einmalig beim Umbau: Das Bewerten ist neu in jedem Album offen. Die alten
 // Zeitfenster gehörten zum Top-3-Wettbewerb und würden das neue Voting sperren.
 if (!db.prepare(`SELECT value FROM settings WHERE key = 'ratings_v1'`).get()) {

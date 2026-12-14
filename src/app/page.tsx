@@ -3,13 +3,16 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useLang } from '@/lib/LanguageContext'
+import { pick } from '@/lib/albumText'
 import { imgUrl } from '@/lib/photo'
 import { SiteFooter, SiteHeader } from '@/components/ui'
 
 interface AlbumRow {
   id: number
   title: string
+  title_en: string | null
   description: string | null
+  description_en: string | null
   asset_count: number
   cover_asset_id: string | null
   lottery_public: boolean
@@ -19,7 +22,7 @@ interface AlbumRow {
 
 export default function HomePage() {
   const [albums, setAlbums] = useState<AlbumRow[] | null>(null)
-  const { t } = useLang()
+  const { t, lang } = useLang()
 
   useEffect(() => {
     fetch('/api/albums', { cache: 'no-store' })
@@ -58,12 +61,12 @@ export default function HomePage() {
                 </span>
                 <span className="meta">
                   <span className="display" style={{ display: 'block', fontSize: i === 0 ? 'clamp(30px, 4.4vw, 60px)' : 'clamp(24px, 2.4vw, 34px)', lineHeight: 1.05 }}>
-                    {album.title}
+                    {pick(lang, album.title, album.title_en)}
                   </span>
                   <span style={{ display: 'block', marginTop: 6, fontSize: 14, color: '#d5dbe6' }}>
                     {t.photos(album.asset_count)}
                     {album.rating_count > 0 ? ` · ${t.votes(album.rating_count)}` : ''}
-                    {album.description ? ` · ${album.description}` : ''}
+                    {album.description ? ` · ${pick(lang, album.description, album.description_en)}` : ''}
                   </span>
                 </span>
               </Link>

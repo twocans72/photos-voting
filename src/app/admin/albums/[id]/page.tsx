@@ -25,7 +25,12 @@ interface Participant {
 
 interface AlbumDetail {
   id: number
-  title: string
+  title: string // Name in Immich
+  title_de: string | null
+  title_en: string | null
+  description_de: string | null
+  description_en: string | null
+  is_visible: number
   lottery_enabled: number
   lottery_drawn: number
   lottery_end: string | null
@@ -111,10 +116,13 @@ export default function AdminAlbumDetailPage() {
           ← Dashboard
         </Link>
         <div className="h-4 w-px bg-surface-3" />
-        <h1 className="font-display text-xl text-text-primary">{album.title}</h1>
+        <h1 className="font-display text-xl text-text-primary">{album.title_de || album.title}</h1>
+        <span className="text-text-muted text-xs">Immich: {album.title}</span>
       </header>
 
       <main className="px-8 py-8 max-w-6xl mx-auto">
+        <TextsEditor album={album} onSaved={load} />
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <StatCard label="Stimmen" value={album.vote_count} />
           <StatCard label="Personen / Geräte" value={album.voter_count} />
@@ -203,6 +211,70 @@ export default function AdminAlbumDetailPage() {
         )}
       </main>
     </div>
+  )
+}
+
+const TEXT_FIELDS = [
+  ['title_de', 'Titel Deutsch'],
+  ['title_en', 'Titel Englisch'],
+  ['description_de', 'Beschreibung Deutsch'],
+  ['description_en', 'Beschreibung Englisch'],
+] as const
+type TextKey = (typeof TEXT_FIELDS)[number][0]
+
+/** Öffentliche Texte DE/EN. Ohne englische Fassung zeigt die Website die deutsche. */
+function TextsEditor({ album, onSaved }: { album: AlbumDetail; onSaved: () => void }) {
+  const initial = () => Object.fromEntries(TEXT_FIELDS.map(([k]) => [k, album[k] || ''])) as Record<TextKey, string>
+  const [texts, setTexts] = useState<Record<TextKey, string>>(initial)
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | string>('idle')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setTexts(initial()), [album.id, album.title_de, album.title_en, album.description_de, album.description_en])
+
+  const dirty = TEXT_FIELDS.some(([k]) => texts[k] !== (album[k] || ''))
+
+  const save = async () => {
+    if (album.is_visible && !texts.title_de.trim()) {
+      setState('Das Album ist sichtbar – der deutsche Titel darf nicht leer sein.')
+      return
+    }
+    setState('saving')
+    const res = await fetch(`/api/admin/albums/${album.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(texts),
+    })
+    if (res.ok) {
+      setState('saved')
+      onSaved()
+    } else {
+      setState((await res.json().catch(() => ({}))).error || 'Fehler beim Speichern')
+    }
+  }
+
+  const input = 'w-full bg-surface-2 border border-surface-3 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent'
+  return (
+    <section className="mb-8 bg-surface-1 border border-surface-3 p-5">
+      <div className="grid md:grid-cols-2 gap-4">
+        {TEXT_FIELDS.map(([key, label]) => (
+          <label key={key} className="block">
+            <span className="text-text-muted text-xs uppercase tracking-widest">{label}</span>
+            {key.startsWith('title') ? (
+              <input className={input + ' mt-1'} value={texts[key]} onChange={(e) => { setTexts({ ...texts, [key]: e.target.value }); setState('idle') }} />
+            ) : (
+              <textarea rows={2} className={input + ' mt-1'} value={texts[key]} onChange={(e) => { setTexts({ ...texts, [key]: e.target.value }); setState('idle') }} />
+            )}
+          </label>
+        ))}
+      </div>
+      <div className="flex items-center gap-4 mt-4">
+        <button onClick={save} disabled={!dirty || state === 'saving'} className="btn-primary text-xs py-1.5 px-4 disabled:opacity-50">
+          {state === 'saving' ? 'Speichere…' : 'Texte speichern'}
+        </button>
+        {state === 'saved' && <span className="text-green-400 text-xs">Gespeichert</span>}
+        {state !== 'idle' && state !== 'saving' && state !== 'saved' && <span className="text-red-400 text-xs">{state}</span>}
+        <span className="text-text-muted text-xs">Fehlt Englisch, zeigt die Website den deutschen Text.</span>
+      </div>
+    </section>
   )
 }
 

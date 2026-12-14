@@ -9,7 +9,7 @@ import { publicLottery } from '@/lib/lottery'
 import type { Album } from '@/types'
 
 function loadAlbum(id: string): Album | undefined {
-  return getDb().prepare('SELECT * FROM albums WHERE id = ? AND is_visible = 1').get(id) as Album | undefined
+  return getDb().prepare('SELECT * FROM albums WHERE id = ? AND is_visible = 1 AND gone_at IS NULL').get(id) as Album | undefined
 }
 
 /** Album-Kopf, eigene Stimmen und Favoriten sowie die Verteilung aller Stimmen. */
@@ -52,8 +52,10 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
   return NextResponse.json({
     album: {
       id: album.id,
-      title: album.title,
-      description: album.description,
+      title: album.title_de || album.title,
+      title_en: album.title_en || null,
+      description: album.description_de || null,
+      description_en: album.description_en || null,
       asset_count: album.asset_count,
       lottery: !!lottery,
       lotteryUntil: lottery ? lottery.until : null,

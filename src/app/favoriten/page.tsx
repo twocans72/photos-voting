@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useLang } from '@/lib/LanguageContext'
+import { pick } from '@/lib/albumText'
 import { useSession } from '@/lib/SessionContext'
 import { EMOJI, imgUrl } from '@/lib/photo'
 import { SiteFooter, SiteHeader } from '@/components/ui'
@@ -11,12 +12,13 @@ interface FavRow {
   asset_id: string
   album_id: number
   album_title: string
+  album_title_en: string | null
   value: number | null
 }
 
 /** Alle Favoriten des Kontos, nach Album gruppiert. Ein Klick öffnet das Bild im Fokus-Modus seines Albums. */
 export default function FavoritesPage() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const { user, ready, openLogin } = useSession()
   const [rows, setRows] = useState<FavRow[] | null>(null)
 
@@ -31,11 +33,11 @@ export default function FavoritesPage() {
   const groups = useMemo(() => {
     const map = new Map<number, { title: string; items: FavRow[] }>()
     for (const r of rows || []) {
-      if (!map.has(r.album_id)) map.set(r.album_id, { title: r.album_title, items: [] })
+      if (!map.has(r.album_id)) map.set(r.album_id, { title: pick(lang, r.album_title, r.album_title_en), items: [] })
       map.get(r.album_id)!.items.push(r)
     }
     return Array.from(map.entries())
-  }, [rows])
+  }, [rows, lang])
 
   return (
     <>

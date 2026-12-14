@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { communityLevels, EMOJI, Photo, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
+import { pick } from '@/lib/albumText'
 import { useSession } from '@/lib/SessionContext'
 import { Heart, IconArrows, IconClose, SiteFooter, SiteHeader } from '@/components/ui'
 import { Wall } from '@/components/Wall'
@@ -14,7 +15,9 @@ import { Kompass } from '@/components/Kompass'
 interface AlbumInfo {
   id: number
   title: string
+  title_en: string | null
   description: string | null
+  description_en: string | null
   asset_count: number
   lottery: boolean
   lotteryUntil?: string | null
@@ -229,9 +232,12 @@ export default function AlbumPage() {
     )
   }
 
+  const title = album ? pick(lang, album.title, album.title_en) : ''
+  const description = album ? pick(lang, album.description, album.description_en) : ''
+
   return (
     <>
-      <SiteHeader hideFavLink title={album?.title}>
+      <SiteHeader hideFavLink title={title || undefined}>
         {canRate && photos && photos.length > 0 && (
           <>
             <span className="legend" aria-hidden="true">
@@ -298,14 +304,14 @@ export default function AlbumPage() {
         <Link href="/" className="back">
           ← {t.allAlbums}
         </Link>
-        <h1 className="display">{album?.title || ' '}</h1>
+        <h1 className="display">{title || ' '}</h1>
         <div className="meta">
           {photos && (
             <span>
               {t.photos(photos.length)} · {t.shapedBy(total)}
             </span>
           )}
-          {album?.description && <span style={{ color: '#d5dbe6' }}>{album.description}</span>}
+          {description && <span style={{ color: '#d5dbe6' }}>{description}</span>}
           {album?.lottery && (
             <span>
               {album.lotteryUntil
@@ -372,7 +378,7 @@ export default function AlbumPage() {
       )}
 
       {kompass && photos && (
-        <Kompass title={album?.title || ''} photos={photos} mine={mine} favs={favs} onRate={rate} onFav={toggleFav} onClose={() => setKompass(false)} />
+        <Kompass title={title} photos={photos} mine={mine} favs={favs} onRate={rate} onFav={toggleFav} onClose={() => setKompass(false)} />
       )}
 
       {toast && (

@@ -7,7 +7,7 @@ import { getAlbum, getAlbumAssets, ImmichApiError, ImmichAsset } from '@/lib/imm
 import { recordAssets } from '@/lib/sync'
 
 export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  const album = getDb().prepare('SELECT * FROM albums WHERE id = ? AND is_visible = 1').get(params.id) as { id: number; immich_id: string } | undefined
+  const album = getDb().prepare('SELECT * FROM albums WHERE id = ? AND is_visible = 1 AND gone_at IS NULL').get(params.id) as { id: number; immich_id: string } | undefined
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   let assets: ImmichAsset[]
   try {

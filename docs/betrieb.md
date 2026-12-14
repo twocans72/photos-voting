@@ -6,6 +6,15 @@ Stand: 18.11.2026 (Umbau auf Wand, Konten und Benachrichtigungen).
 
 - Next.js 14 (App Router), SQLite über `better-sqlite3`, Bilder aus Immich über einen Proxy (`/api/proxy/...`).
 - Die Auswahl der Alben läuft weiterhin über Immich und den Admin (`/admin`): sichtbar schalten, Reihenfolge, Verlosung.
+
+## Albumnamen und Texte
+
+- In Immich heissen die Alben für die Website intern `photos_…` (z.B. `photos_island`). Der Name ist nur noch Arbeitsname; er erscheint nirgends öffentlich.
+- Was die Website zeigt, steht im Admin auf der Detailseite des Albums: Titel und Beschreibung, je Deutsch und Englisch (`title_de`, `title_en`, `description_de`, `description_en`). Der Sync überschreibt sie nie. Fehlt Englisch, zeigt die Website Deutsch; die Sammelmail richtet sich nach der Sprache des Kontos.
+- Sichtbar schalten geht erst mit deutschem Titel, sonst würde der Arbeitsname öffentlich.
+- Die Admin-Liste filtert standardmässig auf «`photos_…` und sichtbare»; «Nur sichtbare» und «Alle» stehen daneben. Der Filter wird im Browser gemerkt, Sortieren per Ziehen geht auch gefiltert.
+- Beim Umbau am 14.12.2026 haben alle bestehenden Alben ihren damaligen Immich-Namen und ihre Beschreibung als deutsche Fassung übernommen.
+- Fehlt ein Album beim Sync in Immich, wird es gelöscht, wenn niemand es bewertet oder als Favorit hat. Sonst bekommt es `gone_at`, ist öffentlich weg und erscheint im Admin nur unter «Alle» mit «Nicht mehr in Immich». Liefert Immich gar keine Alben, wird nichts gelöscht.
 - Schema und Migrationen: `scripts/migrate.js`, läuft bei jedem Containerstart.
 
 ## Umgebungsvariablen

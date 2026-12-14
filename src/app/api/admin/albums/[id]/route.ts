@@ -12,6 +12,19 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   const db = getDb()
   const fields: string[] = []
   const values: unknown[] = []
+  // Öffentliche Texte; leer = nicht gesetzt
+  for (const key of ['title_de', 'title_en', 'description_de', 'description_en'] as const) {
+    if (body[key] === undefined) continue
+    const value = typeof body[key] === 'string' ? body[key].trim() : ''
+    fields.push(`${key} = ?`)
+    values.push(value || null)
+  }
+  if (body.is_visible) {
+    // Ohne deutschen Titel würde der interne Immich-Name (photos_…) öffentlich
+    const current = db.prepare('SELECT title_de FROM albums WHERE id = ?').get(params.id) as { title_de: string | null } | undefined
+    const titleDe = body.title_de !== undefined ? String(body.title_de || '').trim() : current?.title_de
+    if (!titleDe) return NextResponse.json({ error: 'Zuerst einen deutschen Titel setzen' }, { status: 400 })
+  }
   if (body.is_visible !== undefined) {
     fields.push('is_visible = ?')
     values.push(body.is_visible ? 1 : 0)

@@ -11,10 +11,10 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   const rows = getDb()
     .prepare(
-      `SELECT f.asset_id, f.album_id, a.title AS album_title, r.value
+      `SELECT f.asset_id, f.album_id, COALESCE(NULLIF(a.title_de, ''), a.title) AS album_title, NULLIF(a.title_en, '') AS album_title_en, r.value
        FROM favorites f JOIN albums a ON a.id = f.album_id
        LEFT JOIN ratings r ON r.asset_id = f.asset_id AND r.user_id = f.user_id
-       WHERE f.user_id = ? AND a.is_visible = 1
+       WHERE f.user_id = ? AND a.is_visible = 1 AND a.gone_at IS NULL
        ORDER BY a.sort_order ASC, f.created_at DESC`
     )
     .all(user.id)

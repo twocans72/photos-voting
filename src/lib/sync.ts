@@ -7,7 +7,11 @@ const MIN = 60 * 1000
 const QUIET_PERIOD = 60 * MIN // so lange muss Ruhe sein, bevor Neues verschickt wird
 const MIN_GAP = 20 * 60 * MIN // höchstens eine Sammelmail pro Tag
 
-/** Albumliste aus Immich übernehmen. Neue Alben sind unsichtbar, aber bewertbar. */
+/**
+ * Albumliste aus Immich übernehmen. Neue Alben sind unsichtbar, aber bewertbar.
+ * Alben, die in Immich fehlen, werden gelöscht, wenn niemand sie bewertet oder
+ * gemerkt hat; sonst bleiben sie mit gone_at markiert und öffentlich unsichtbar.
+ */
 export async function syncAlbums(): Promise<number> {
   const albums = await getAlbums()
   const db = getDb()
@@ -19,10 +23,23 @@ export async function syncAlbums(): Promise<number> {
       description=excluded.description,
       asset_count=excluded.asset_count,
       cover_asset_id=excluded.cover_asset_id,
+      gone_at=NULL,
       updated_at=CURRENT_TIMESTAMP
   `)
+  const present = new Set(albums.map((a) => a.id))
+  const known = db.prepare('SELECT id, immich_id FROM albums').all() as { id: number; immich_id: string }[]
   const tx = db.transaction(() => {
     for (const a of albums) upsert.run(a.id, a.albumName, a.description || null, a.assetCount, a.albumThumbnailAssetId || null)
+    // Leere Antwort heisst eher «Immich hakt» als «alles gelöscht»
+    if (albums.length === 0) return
+    for (const k of known) {
+      if (present.has(k.immich_id)) continue
+      const used = db
+        .prepare('SELECT EXISTS (SELECT 1 FROM ratings WHERE album_id = ?) OR EXISTS (SELECT 1 FROM favorites WHERE album_id = ?) AS used')
+        .get(k.id, k.id) as { used: number }
+      if (used.used) db.prepare('UPDATE albums SET gone_at = COALESCE(gone_at, ?) WHERE id = ?').run(Date.now(), k.id)
+      else db.prepare('DELETE FROM albums WHERE id = ?').run(k.id)
+    }
   })
   tx()
   return albums.length
@@ -60,7 +77,7 @@ export function recordAssets(albumId: number, assetIds: string[]): number {
 
 async function syncVisibleAssets(): Promise<void> {
   const db = getDb()
-  const albums = db.prepare('SELECT id, immich_id FROM albums WHERE is_visible = 1').all() as { id: number; immich_id: string }[]
+  const albums = db.prepare('SELECT id, immich_id FROM albums WHERE is_visible = 1 AND gone_at IS NULL').all() as { id: number; immich_id: string }[]
   for (const album of albums) {
     try {
       const assets = await getAlbumAssets(album.immich_id, false)
@@ -83,6 +100,7 @@ function setSetting(key: string, value: string): void {
 interface PendingAlbum {
   id: number
   title: string
+  title_en: string | null
   cover_asset_id: string | null
   asset_count: number
   visible_at: number | null
@@ -90,6 +108,7 @@ interface PendingAlbum {
 interface PendingAssets {
   id: number
   title: string
+  title_en: string | null
   cover_asset_id: string | null
   n: number
   latest: number
@@ -100,13 +119,14 @@ async function maybeSendDigest(): Promise<string> {
   const db = getDb()
   const now = Date.now()
   const newAlbums = db
-    .prepare('SELECT id, title, cover_asset_id, asset_count, visible_at FROM albums WHERE is_visible = 1 AND COALESCE(announced, 0) = 0')
+    .prepare(`SELECT id, COALESCE(NULLIF(title_de, ''), title) AS title, NULLIF(title_en, '') AS title_en, cover_asset_id, asset_count, visible_at
+       FROM albums WHERE is_visible = 1 AND gone_at IS NULL AND COALESCE(announced, 0) = 0`)
     .all() as PendingAlbum[]
   const newAssets = db
     .prepare(
-      `SELECT a.id, a.title, a.cover_asset_id, COUNT(*) AS n, MAX(aa.first_seen) AS latest
+      `SELECT a.id, COALESCE(NULLIF(a.title_de, ''), a.title) AS title, NULLIF(a.title_en, '') AS title_en, a.cover_asset_id, COUNT(*) AS n, MAX(aa.first_seen) AS latest
        FROM album_assets aa JOIN albums a ON a.id = aa.album_id
-       WHERE aa.notified = 0 AND a.is_visible = 1 AND COALESCE(a.announced, 0) = 1
+       WHERE aa.notified = 0 AND a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(a.announced, 0) = 1
        GROUP BY a.id`
     )
     .all() as PendingAssets[]
@@ -118,8 +138,8 @@ async function maybeSendDigest(): Promise<string> {
   if (now - last < MIN_GAP) return 'waiting-for-gap'
 
   const items: DigestItem[] = [
-    ...newAlbums.map((a) => ({ albumId: a.id, title: a.title, coverAssetId: a.cover_asset_id, isNewAlbum: true, count: a.asset_count })),
-    ...newAssets.map((a) => ({ albumId: a.id, title: a.title, coverAssetId: a.cover_asset_id, isNewAlbum: false, count: a.n })),
+    ...newAlbums.map((a) => ({ albumId: a.id, title: a.title, titleEn: a.title_en, coverAssetId: a.cover_asset_id, isNewAlbum: true, count: a.asset_count })),
+    ...newAssets.map((a) => ({ albumId: a.id, title: a.title, titleEn: a.title_en, coverAssetId: a.cover_asset_id, isNewAlbum: false, count: a.n })),
   ]
   const recipients = db.prepare('SELECT email, lang, unsub_token FROM users WHERE notify = 1').all() as {
     email: string
