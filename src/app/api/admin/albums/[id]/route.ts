@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminFromRequest } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { isDate } from '@/lib/lottery'
+import { syncAlbumAssets } from '@/lib/sync'
 
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
   if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -45,7 +46,12 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   fields.push('updated_at = CURRENT_TIMESTAMP')
   values.push(params.id)
   db.prepare(`UPDATE albums SET ${fields.join(', ')} WHERE id = ?`).run(...values)
-  return NextResponse.json(db.prepare('SELECT * FROM albums WHERE id = ?').get(params.id))
+  const album = db.prepare('SELECT * FROM albums WHERE id = ?').get(params.id) as { id: number; immich_id: string } | undefined
+  if (body.is_visible && album) {
+    // Ohne Bildliste wäre das Album leer: die Rechte prüfen gegen album_assets
+    await syncAlbumAssets(album.id, album.immich_id).catch((err) => console.error('[admin] Bilder konnten nicht gelesen werden:', err))
+  }
+  return NextResponse.json(album)
 }
 
 export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {

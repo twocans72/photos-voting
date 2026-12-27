@@ -24,6 +24,7 @@ function matches(album: Album, filter: Filter): boolean {
 const LOTTERY_MIN = 5
 
 interface AdminAlbum extends Album {
+  groups: string[]
   vote_count: number
   lottery_count: number
   sort_order: number
@@ -132,6 +133,7 @@ export default function AdminPage() {
           <h1 className="font-display text-2xl text-accent tracking-widest">ADMIN</h1>
           <div className="h-4 w-px bg-surface-3" />
           <Link href="/" className="text-text-muted text-sm hover:text-accent transition-colors">zur Website</Link>
+          <Link href="/admin/gruppen" className="text-text-muted text-sm hover:text-accent transition-colors">Gruppen</Link>
         </div>
         <button onClick={handleLogout} className="text-text-muted text-sm hover:text-text-primary transition-colors">Abmelden</button>
       </header>
@@ -252,6 +254,9 @@ function AlbumRow({ album, onToggleVisible, onToggleVoting, onToggleLottery, onU
           {album.title}
           {album.title_de && !album.title_en && <span className="text-yellow-400"> · EN fehlt</span>}
         </p>
+        <Link href={`/admin/albums/${album.id}`} className={`block text-xs truncate hover:underline ${album.groups.length ? 'text-text-secondary' : album.is_visible ? 'text-yellow-400' : 'text-text-muted'}`}>
+          {album.groups.length ? `Für: ${album.groups.join(', ')}` : 'Für: nur dich'}
+        </Link>
       </div>
       <div className="col-span-1 text-center text-text-secondary text-sm">{album.asset_count}</div>
       <div className="col-span-1 flex justify-center">

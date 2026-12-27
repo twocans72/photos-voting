@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useLang } from '@/lib/LanguageContext'
 import { pick } from '@/lib/albumText'
 import { imgUrl } from '@/lib/photo'
+import { useSession } from '@/lib/SessionContext'
 import { SiteFooter, SiteHeader } from '@/components/ui'
 
 interface AlbumRow {
@@ -23,6 +24,7 @@ interface AlbumRow {
 export default function HomePage() {
   const [albums, setAlbums] = useState<AlbumRow[] | null>(null)
   const { t, lang } = useLang()
+  const { user, ready, openLogin } = useSession()
 
   useEffect(() => {
     fetch('/api/albums', { cache: 'no-store' })
@@ -72,6 +74,14 @@ export default function HomePage() {
               </Link>
             ))}
           </div>
+        )}
+        {albums !== null && ready && !user && (
+          <p style={{ margin: '28px 28px 0', color: 'var(--muted)', fontSize: 14 }}>
+            {t.signInForMore}{' '}
+            <button onClick={() => openLogin()} style={{ color: 'var(--ink)', textDecoration: 'underline', background: 'none', border: 0, padding: 0, cursor: 'pointer', font: 'inherit' }}>
+              {t.signIn}
+            </button>
+          </p>
         )}
       </main>
       <SiteFooter />

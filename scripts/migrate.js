@@ -221,5 +221,62 @@ if (!db.prepare(`SELECT value FROM settings WHERE key = 'ratings_v1'`).get()) {
   console.log('✅ Ratings v1: voting opened for all albums, old time windows cleared')
 }
 
+// ── Gruppen und Rechte (2026-12) ──
+// Das Album gibt die Gruppen vor (album_groups). Steht ein Bild in asset_access,
+// gelten stattdessen nur seine eigenen Gruppen (asset_groups); ohne Gruppe sieht
+// es nur der Admin. Mitglieder hängen an der E-Mail-Adresse, damit man sie vor
+// der ersten Anmeldung eintragen kann.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    is_public INTEGER NOT NULL DEFAULT 0,
+    invite_token TEXT UNIQUE,
+    created_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS groups_public ON groups(is_public) WHERE is_public = 1;
+  CREATE TABLE IF NOT EXISTS group_members (
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    email TEXT NOT NULL COLLATE NOCASE,
+    via TEXT NOT NULL DEFAULT 'admin',
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (group_id, email)
+  );
+  CREATE INDEX IF NOT EXISTS group_members_email ON group_members(email);
+  CREATE TABLE IF NOT EXISTS album_groups (
+    album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    can_contribute INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (album_id, group_id)
+  );
+  CREATE TABLE IF NOT EXISTS asset_access (
+    asset_id TEXT PRIMARY KEY,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS asset_groups (
+    asset_id TEXT NOT NULL REFERENCES asset_access(asset_id) ON DELETE CASCADE,
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    PRIMARY KEY (asset_id, group_id)
+  );
+  CREATE TABLE IF NOT EXISTS asset_credits (
+    asset_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS album_assets_asset ON album_assets(asset_id);
+  CREATE INDEX IF NOT EXISTS ratings_asset ON ratings(asset_id);
+`)
+
+// Einmalig: Was heute sichtbar ist, bleibt für alle sichtbar. Alben, die später
+// sichtbar geschaltet werden, brauchen ausdrücklich eine Gruppe.
+if (!db.prepare(`SELECT value FROM settings WHERE key = 'groups_v1'`).get()) {
+  db.transaction(() => {
+    db.prepare(`INSERT INTO groups (name, is_public, created_at) VALUES ('Öffentlich', 1, ?)`).run(Date.now())
+    db.exec(`INSERT INTO album_groups (album_id, group_id) SELECT a.id, g.id FROM albums a, groups g WHERE a.is_visible = 1 AND g.is_public = 1`)
+    db.prepare(`INSERT OR IGNORE INTO settings (key, value) VALUES ('photographer', 'Renzo')`).run()
+    db.prepare(`INSERT INTO settings (key, value) VALUES ('groups_v1', ?)`).run(String(Date.now()))
+  })()
+  console.log('✅ Groups v1: visible albums assigned to the public group')
+}
+
 console.log('✅ Database migrated:', dbPath)
 db.close()

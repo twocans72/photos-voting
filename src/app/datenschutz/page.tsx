@@ -17,7 +17,7 @@ export default function PrivacyPage() {
 
             <h2>Ohne Konto</h2>
             <p>
-              Du kannst alles ansehen und bewerten, ohne dich anzumelden. Wenn du ein Bild bewertest, setzt die Seite ein Cookie mit einer zufälligen Kennung auf deinem Gerät. Damit erkennt sie
+              Öffentliche Alben kannst du ansehen und bewerten, ohne dich anzumelden. Wenn du ein Bild bewertest, setzt die Seite ein Cookie mit einer zufälligen Kennung auf deinem Gerät. Damit erkennt sie
               deine Stimmen wieder und zählt jede nur einmal. Zum Schutz vor Missbrauch wird zu jeder Stimme ein gekürzter, nicht umkehrbarer Hash deiner IP-Adresse gespeichert.
             </p>
 
@@ -27,9 +27,11 @@ export default function PrivacyPage() {
               <li>deine E-Mail-Adresse,</li>
               <li>deine Stimmen und deine Favoriten,</li>
               <li>die gewählte Sprache und ob du Benachrichtigungen möchtest,</li>
+              <li>zu welchen Gruppen du gehörst (davon hängt ab, welche Alben und Bilder du siehst),</li>
               <li>ein Cookie, das dich angemeldet hält.</li>
             </ul>
-            <p>Deine Stimmen fliessen anonym in die «Wand aller» ein. Deine Favoriten und deine E-Mail-Adresse sieht ausser dem Betreiber niemand.</p>
+            <p>Deine Stimmen fliessen anonym in die «Wand aller» ein. Deine Favoriten, deine Gruppen und deine E-Mail-Adresse sieht ausser dem Betreiber niemand.</p>
+            <p>Der Betreiber kann deine Adresse schon vor deiner ersten Anmeldung in eine Gruppe eintragen, damit du nach dem Anmelden gleich die richtigen Alben siehst. An jedem Foto steht der Name der Person, die es gemacht hat.</p>
 
             <h2>E-Mails</h2>
             <p>
@@ -41,7 +43,7 @@ export default function PrivacyPage() {
             <p>Läuft in einem Album eine Verlosung, nimmt teil, wer angemeldet mindestens ein Bild dieses Albums bewertet. Die Gewinnerin oder der Gewinner wird per E-Mail kontaktiert.</p>
 
             <h2>Löschen</h2>
-            <p>Im Konto kannst du dein Konto jederzeit löschen. Damit verschwinden deine E-Mail-Adresse, deine Stimmen und deine Favoriten. Stimmen ohne Konto hängen nur am Cookie deines Geräts.</p>
+            <p>Im Konto kannst du dein Konto jederzeit löschen. Damit verschwinden deine E-Mail-Adresse, deine Stimmen, deine Favoriten und deine Gruppenzugehörigkeit. Stimmen ohne Konto hängen nur am Cookie deines Geräts.</p>
 
             <h2>Speicherort</h2>
             <p>Die Daten liegen auf einem privaten Server des Betreibers und werden nicht an Dritte weitergegeben.</p>
@@ -53,7 +55,7 @@ export default function PrivacyPage() {
 
             <h2>Without an account</h2>
             <p>
-              You can view and rate everything without signing in. When you rate a photo, the site sets a cookie with a random identifier on your device. This lets it recognise your votes and
+              You can view and rate public albums without signing in. When you rate a photo, the site sets a cookie with a random identifier on your device. This lets it recognise your votes and
               count each one only once. To prevent abuse, a truncated, irreversible hash of your IP address is stored with each vote.
             </p>
 
@@ -63,9 +65,11 @@ export default function PrivacyPage() {
               <li>your email address,</li>
               <li>your votes and your favourites,</li>
               <li>your chosen language and whether you want notifications,</li>
+              <li>which groups you belong to (this decides which albums and photos you can see),</li>
               <li>a cookie that keeps you signed in.</li>
             </ul>
-            <p>Your votes feed anonymously into &quot;Everyone&apos;s wall&quot;. Nobody but the operator can see your favourites or your email address.</p>
+            <p>Your votes feed anonymously into &quot;Everyone&apos;s wall&quot;. Nobody but the operator can see your favourites, your groups or your email address.</p>
+            <p>The operator may add your address to a group before you first sign in, so that you see the right albums straight away. Every photo shows the name of the person who took it.</p>
 
             <h2>Emails</h2>
             <p>
@@ -77,7 +81,7 @@ export default function PrivacyPage() {
             <p>If an album runs a prize draw, anyone who is signed in and rates at least one photo of that album takes part. The winner is contacted by email.</p>
 
             <h2>Deletion</h2>
-            <p>You can delete your account at any time on the account page. This removes your email address, your votes and your favourites. Votes without an account are tied only to your device&apos;s cookie.</p>
+            <p>You can delete your account at any time on the account page. This removes your email address, your votes, your favourites and your group memberships. Votes without an account are tied only to your device&apos;s cookie.</p>
 
             <h2>Where the data lives</h2>
             <p>The data is stored on a private server run by the operator and is not shared with third parties.</p>

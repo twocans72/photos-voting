@@ -16,11 +16,16 @@ export async function PATCH(request: NextRequest) {
   return NextResponse.json({ user: { email: fresh.email, lang: fresh.lang, notify: !!fresh.notify } })
 }
 
-/** Löscht das Konto samt Stimmen, Favoriten und Sitzungen. */
+/** Löscht das Konto samt Stimmen, Favoriten, Sitzungen und Gruppenzugehörigkeit. */
 export async function DELETE() {
   const user = getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
-  getDb().prepare('DELETE FROM users WHERE id = ?').run(user.id)
+  const db = getDb()
+  db.transaction(() => {
+    // Gruppen hängen an der Adresse, nicht am Konto
+    db.prepare('DELETE FROM group_members WHERE email = ?').run(user.email)
+    db.prepare('DELETE FROM users WHERE id = ?').run(user.id)
+  })()
   const response = NextResponse.json({ ok: true })
   response.cookies.set(COOKIE_NAMES.session, '', { path: '/', maxAge: 0 })
   return response
