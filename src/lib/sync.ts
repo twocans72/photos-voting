@@ -1,6 +1,7 @@
 import { getDb } from './db'
 import { extendLotteries } from './lottery'
-import { getAlbums, getAlbumAssets } from './immich'
+import { guardGuestAssets } from './contributions'
+import { getAlbums, getAlbumAssets, ImmichAsset } from './immich'
 import { digestMail, DigestItem, mailConfigured, sendMail } from './mail'
 import { assetSql, countSql, coverSql, Viewer, viewerFor } from './access'
 import { getSetting, setSetting } from './settings'
@@ -52,7 +53,9 @@ export async function syncAlbums(): Promise<number> {
  * die Ausgangslage (first_seen = 0, gilt als gemeldet); alles, was später
  * dazukommt, ist «neu» und landet in der nächsten Sammelmail.
  */
-export function recordAssets(albumId: number, assetIds: string[]): number {
+export function recordAssets(albumId: number, assets: ImmichAsset[]): number {
+  guardGuestAssets(assets)
+  const assetIds = assets.map((a) => a.id)
   if (assetIds.length === 0) return 0
   const db = getDb()
   const have = new Set(
@@ -80,7 +83,7 @@ export function recordAssets(albumId: number, assetIds: string[]): number {
 /** Bildliste eines Albums sofort nachführen. */
 export async function syncAlbumAssets(albumId: number, immichId: string): Promise<void> {
   const assets = await getAlbumAssets(immichId, false)
-  recordAssets(albumId, assets.filter((a) => a.type === 'IMAGE').map((a) => a.id))
+  recordAssets(albumId, assets.filter((a) => a.type === 'IMAGE'))
 }
 
 async function syncVisibleAssets(): Promise<void> {
@@ -111,9 +114,10 @@ function digestItems(viewer: Viewer): DigestItem[] {
        FROM album_assets aa JOIN albums a ON a.id = aa.album_id
        WHERE aa.notified = 0 AND a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(a.announced, 0) = 1
          AND ${assetSql(viewer, 'aa.asset_id', 'aa.album_id')}
+         AND NOT EXISTS (SELECT 1 FROM contributions con WHERE con.asset_id = aa.asset_id AND con.user_id = ?)
        GROUP BY a.id ORDER BY a.sort_order ASC`
     )
-    .all() as Omit<DigestItem, 'isNewAlbum'>[]
+    .all(viewer.userId) as Omit<DigestItem, 'isNewAlbum'>[] // ohne die eigenen Beiträge
   return [...albums.filter((a) => a.count > 0).map((a) => ({ ...a, isNewAlbum: true })), ...photos.map((a) => ({ ...a, isNewAlbum: false }))]
 }
 

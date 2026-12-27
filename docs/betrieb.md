@@ -1,6 +1,6 @@
 # Betrieb
 
-Stand: 27.12.2026 (Gruppen und Rechte pro Bild).
+Stand: 27.12.2026 (Beitragen und Herunterladen).
 
 ## Aufbau
 
@@ -28,7 +28,23 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 - **Admin** ist die Anmeldung unter `/admin`, nicht dein Konto. In diesem Browser siehst du auf der Website alles und kannst unten links «Ansehen als» wählen. Dein Konto auf anderen Geräten sieht nur, was seine Gruppen dürfen; trag dich dort selbst ein.
 - **Bilder** gibt der Proxy nur an Leute, die sie sehen dürfen, und nur für den eigenen Browser-Speicher (`private`, ein Tag). Wer ein Bild schon geladen hatte, kann es nach einem Entzug bis zu einem Tag lang noch im Browser haben. Titelbilder in Mails tragen einen signierten Link (60 Tage, nur dieses Vorschaubild); er hängt an `NEXTAUTH_SECRET`.
 - **Name am Foto:** `asset_credits`, sonst der Standardname aus `settings.photographer`, beides im Admin.
-- **Umstellung:** Beim ersten Start wurden alle sichtbaren Alben «Öffentlich» (`settings.groups_v1`). `album_groups.can_contribute` ist für das Beitragen vorbereitet und wird noch nicht benutzt.
+- **Umstellung:** Beim ersten Start wurden alle sichtbaren Alben «Öffentlich» (`settings.groups_v1`).
+
+## Beitragen
+
+Mitglieder laden im Album über «Fotos hinzufügen» hoch, wenn ihre Gruppe es darf (Admin, Album, «Wer darf Fotos beitragen?», `album_groups.can_contribute`). Logik: `src/lib/contributions.ts`.
+
+- **Einrichten, einmalig:** In Immich einen Benutzer «Gäste» anlegen, als dieser anmelden und einen API-Schlüssel mit den Rechten `user.read`, `asset.upload`, `asset.delete` und `albumAsset.create` erstellen. Er kommt als `IMMICH_UPLOAD_API_KEY` in die `.env`; ohne ihn bleibt das Hochladen aus.
+- **Album teilen:** Beim Einschalten teilt die App das Album in Immich mit «Gäste» als Bearbeiter. Dafür braucht `IMMICH_API_KEY` das Recht `albumUser.create`; fehlt es, das Album in Immich von Hand teilen.
+- **Sichtbarkeit** wählt die Person vor dem Hochladen: Gruppen des Albums, in denen sie selbst ist, oder nur sie. Sie steht immer als Ausnahme am Bild (`asset_access`) und wird geschrieben, bevor das Bild im Immich-Album liegt. Der Admin sieht alles.
+- **Wem ein Beitrag gehört,** steht nur in `contributions`. Bilder von «Gäste» ohne Eintrag dort (z.B. nach dem Zurückspielen einer alten `voting.db`) sieht nur der Admin.
+- **Löschen** legt die Datei in den Papierkorb von «Gäste» und nimmt Stimmen und Favoriten mit. Bilder des Betreibers löscht die Website nie.
+- **Grenzen:** JPEG, HEIC, PNG bis 50 MB, 500 Bilder pro Person und Tag. Ein vorgeschalteter Proxy muss Anfragen dieser Grösse durchlassen.
+- **Vorschau:** Immich rechnet sie erst nach dem Hochladen; bis dahin versucht der Browser es einige Male erneut.
+
+## Herunterladen
+
+Pro Gruppe einschaltbar (Admin, Gruppen, `groups.can_download`), nie für «Öffentlich». `IMMICH_API_KEY` braucht dafür `asset.download`. Eigene Beiträge kann jede Person herunterladen. `src/lib/strip.ts` entfernt Standort, Kameradaten und Kommentare, ohne das Bild neu zu rechnen; von HEIC und anderen Formaten gibt es das JPEG aus Immich. Eine Datei, die sich nicht bereinigen lässt, geht nicht hinaus.
 
 ## Tests
 
@@ -39,6 +55,7 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 | Variable | Zweck |
 |---|---|
 | `IMMICH_URL`, `IMMICH_API_KEY` | Zugriff auf Immich |
+| `IMMICH_UPLOAD_API_KEY` | Schlüssel des Immich-Benutzers «Gäste» für Beiträge; leer = Hochladen aus |
 | `NEXTAUTH_SECRET` | Salz für IP-Hashes und Schlüssel für den internen Takt-Endpunkt |
 | `NEXTAUTH_URL` | Öffentliche Adresse; steht in allen Links der Mails |
 | `ADMIN_PASSWORD` | Admin-Login |

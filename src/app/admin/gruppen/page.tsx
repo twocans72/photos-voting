@@ -14,6 +14,7 @@ interface Group {
   id: number
   name: string
   is_public: number
+  can_download: number
   invite_token: string | null
   members: Member[]
 }
@@ -148,6 +149,14 @@ function GroupCard({ group, act }: { group: Group; act: (url: string, method: st
         </div>
         {note && <p className="text-text-secondary text-xs mt-1">{note}</p>}
       </div>
+
+      <label className="flex items-start gap-2 text-sm text-text-primary cursor-pointer">
+        <input type="checkbox" className="mt-1" checked={!!group.can_download} onChange={(e) => act(url, 'PATCH', { can_download: e.target.checked })} />
+        <span>
+          Mitglieder dürfen Fotos herunterladen
+          <span className="block text-text-muted text-xs">Volle Grösse, ohne Standort und Kameradaten. Gilt für alle Fotos, die für diese Gruppe freigegeben sind, auch für Beiträge anderer.</span>
+        </span>
+      </label>
 
       <div>
         <p className="text-text-muted text-xs uppercase tracking-widest mb-2">Einladungslink</p>

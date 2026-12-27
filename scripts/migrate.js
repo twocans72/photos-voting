@@ -278,5 +278,26 @@ if (!db.prepare(`SELECT value FROM settings WHERE key = 'groups_v1'`).get()) {
   console.log('✅ Groups v1: visible albums assigned to the public group')
 }
 
+// ── Beiträge (2026-12) ──
+// contributions: wer ein Bild über die Website hochgeladen hat. Die Datei liegt
+// in Immich beim Benutzer «Gäste». user_id ist leer, wenn das Konto gelöscht ist.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS contributions (
+    asset_id TEXT PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS contributions_user ON contributions(user_id);
+`)
+// name: so steht die Person an ihren Fotos; erst beim ersten Hochladen gefragt.
+if (!hasColumn('users', 'name')) {
+  db.exec(`ALTER TABLE users ADD COLUMN name TEXT`)
+  console.log('✅ Migrated users: added name column')
+}
+if (!hasColumn('groups', 'can_download')) {
+  db.exec(`ALTER TABLE groups ADD COLUMN can_download INTEGER NOT NULL DEFAULT 0`)
+  console.log('✅ Migrated groups: added can_download column')
+}
+
 console.log('✅ Database migrated:', dbPath)
 db.close()

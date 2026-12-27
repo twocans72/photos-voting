@@ -17,6 +17,8 @@ services:
       # Immich - interner Docker-Netzwerkname oder IP
       IMMICH_URL: http://immich_server:2283
       IMMICH_API_KEY: ${IMMICH_API_KEY}
+      # Schlüssel des Immich-Benutzers «Gäste»; leer = Hochladen ist aus
+      IMMICH_UPLOAD_API_KEY: ${IMMICH_UPLOAD_API_KEY:-}
       
       # App Security
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}

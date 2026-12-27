@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { EMOJI, exifLine, imgUrl, Photo, Stats } from '@/lib/photo'
+import { EMOJI, exifLine, imgUrl, Photo, retryImage, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
-import { Heart, IconClose, IconNext, IconPrev } from './ui'
+import { Heart, IconClose, IconDownload, IconNext, IconPrev } from './ui'
 
 interface Props {
   photos: Photo[]
@@ -66,6 +66,7 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
         width={photo.w}
         height={photo.h}
         draggable={false}
+        onError={retryImage}
         onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
         onPointerUp={(e) => {
           const s = swipe.current
@@ -96,6 +97,11 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
         </button>
       </div>
       <div className="caption">{caption}</div>
+      {photo.dl && (
+        <a className="glass fround save" href={`/api/download/${photo.id}`} download aria-label={t.download} title={t.download}>
+          <IconDownload />
+        </a>
+      )}
       <button className="glass fround close" aria-label={t.focusClose} onClick={onClose}>
         <IconClose />
       </button>

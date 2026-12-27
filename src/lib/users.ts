@@ -8,6 +8,7 @@ export interface User {
   lang: 'de' | 'en'
   notify: number
   unsub_token: string
+  name: string | null // steht an den eigenen Beiträgen
   created_at: number
 }
 

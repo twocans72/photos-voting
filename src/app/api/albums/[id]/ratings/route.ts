@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
 import { cookieOptions, COOKIE_NAMES, getUser, getVisitor, ipHash, randomToken } from '@/lib/users'
+import { contributionsOf, mayContribute } from '@/lib/contributions'
 import { getVotingStatus } from '@/types'
 import { publicLottery } from '@/lib/lottery'
 import { canSeeAsset, findAlbum, getViewer, visibleAssets } from '@/lib/access'
@@ -61,6 +62,9 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
       lottery: !!lottery,
       lotteryUntil: lottery ? lottery.until : null,
       open: getVotingStatus(album).isOpen,
+      // Hochladen, oder nur noch die eigenen Beiträge verwalten
+      contribute: !!user && mayContribute(user.email, album.id),
+      contributed: user ? contributionsOf(user.id, album.id).length : 0,
     },
     mine,
     favs,

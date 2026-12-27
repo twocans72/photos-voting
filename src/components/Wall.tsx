@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState, PointerEvent } from 'react'
-import { EMOJI, exifLine, imgUrl, Photo } from '@/lib/photo'
+import { EMOJI, exifLine, imgUrl, Photo, retryImage } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
 import { Heart, IconExpand } from './ui'
 
@@ -196,7 +196,7 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
                 }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={imgUrl(p.id, big ? 'preview' : 'thumbnail')} alt="" loading="lazy" decoding="async" draggable={false} />
+                <img src={imgUrl(p.id, big ? 'preview' : 'thumbnail')} alt="" loading="lazy" decoding="async" draggable={false} onError={retryImage} />
                 {holding >= 0 && (
                   <span className="holding">
                     <span className="big" aria-hidden="true">

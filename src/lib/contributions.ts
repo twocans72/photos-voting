@@ -1,0 +1,176 @@
+import { getDb } from './db'
+import { addToAlbum, guestUserId, ImmichApiError, ImmichAsset, restoreAsset, shareWithGuests, trashAsset, uploadAsset, uploadConfigured } from './immich'
+import { getSetting, setSetting } from './settings'
+import { syncAlbumAssets } from './sync'
+import type { User } from './users'
+
+// Beiträge: Fotos, die Mitglieder über die Website hochladen. Wer sie sieht,
+// steht immer ausdrücklich am Bild (asset_access), nie «wie Album».
+
+export const MAX_BYTES = 50 * 1024 * 1024
+export const MAX_PER_DAY = 500
+
+export interface Contribution {
+  id: string
+  groups: number[]
+  /** false = der Admin hat es auf «wie Album» gestellt */
+  custom: boolean
+}
+
+export interface Choice {
+  id: number
+  name: string
+  is_public: number
+}
+
+export function cleanName(input: unknown): string {
+  return typeof input === 'string' ? input.replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80) : ''
+}
+
+/** Setzt den Namen am Foto. Bisherige Beiträge ziehen mit, ausser der Admin hat dort einen anderen gesetzt. */
+export function rename(user: User, name: string): void {
+  const db = getDb()
+  db.transaction(() => {
+    db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, user.id)
+    db.prepare('UPDATE asset_credits SET name = ? WHERE name = ? AND asset_id IN (SELECT asset_id FROM contributions WHERE user_id = ?)').run(name, user.name, user.id)
+  })()
+}
+
+/** Gehört die Adresse zu einer Gruppe, die in diesem Album beitragen darf? */
+export function mayContribute(email: string, albumId: number): boolean {
+  return (
+    uploadConfigured() &&
+    !!getDb()
+      .prepare(
+        `SELECT 1 FROM album_groups ag JOIN groups g ON g.id = ag.group_id JOIN group_members m ON m.group_id = ag.group_id
+         WHERE ag.album_id = ? AND ag.can_contribute = 1 AND g.is_public = 0 AND m.email = ? LIMIT 1`
+      )
+      .get(albumId, email)
+  )
+}
+
+/** Für wen die Person Bilder in diesem Album freigeben kann: Gruppen des Albums, in denen sie selbst ist. */
+export function choices(email: string, albumId: number): Choice[] {
+  return getDb()
+    .prepare(
+      `SELECT g.id, g.name, g.is_public FROM album_groups ag JOIN groups g ON g.id = ag.group_id
+       WHERE ag.album_id = ? AND (g.is_public = 1 OR EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.email = ?))
+       ORDER BY g.is_public DESC, g.name COLLATE NOCASE`
+    )
+    .all(albumId, email) as Choice[]
+}
+
+/** Eigene Beiträge, auf Wunsch nur die eines Albums. */
+export function contributionsOf(userId: number, albumId?: number): Contribution[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT c.asset_id AS id, EXISTS (SELECT 1 FROM asset_access x WHERE x.asset_id = c.asset_id) AS custom,
+        (SELECT GROUP_CONCAT(g.group_id) FROM asset_groups g WHERE g.asset_id = c.asset_id) AS group_ids
+       FROM contributions c WHERE c.user_id = ? AND (? IS NULL OR EXISTS (SELECT 1 FROM album_assets a WHERE a.asset_id = c.asset_id AND a.album_id = ?))
+       ORDER BY c.created_at DESC, c.rowid DESC`
+    )
+    .all(userId, albumId ?? null, albumId ?? null) as { id: string; custom: number; group_ids: string | null }[]
+  return rows.map((r) => ({ id: r.id, custom: !!r.custom, groups: (r.group_ids || '').split(',').filter(Boolean).map(Number) }))
+}
+
+export function ownContributions(userId: number | null): Set<string> {
+  return userId === null ? new Set() : new Set(contributionsOf(userId).map((c) => c.id))
+}
+
+/** Legt fest, wer ein Bild sieht; ohne Gruppe nur die Person selbst und der Admin. */
+export function setVisibility(assetId: string, groups: number[]): void {
+  const db = getDb()
+  db.transaction(() => {
+    db.prepare('DELETE FROM asset_access WHERE asset_id = ?').run(assetId) // nimmt asset_groups mit
+    db.prepare('INSERT INTO asset_access (asset_id, updated_at) VALUES (?, ?)').run(assetId, Date.now())
+    for (const g of groups) db.prepare('INSERT INTO asset_groups (asset_id, group_id) VALUES (?, ?)').run(assetId, g)
+  })()
+}
+
+function forget(assetId: string): void {
+  const db = getDb()
+  db.transaction(() => {
+    for (const table of ['album_assets', 'asset_access', 'asset_credits', 'ratings', 'favorites', 'contributions']) {
+      db.prepare(`DELETE FROM ${table} WHERE asset_id = ?`).run(assetId)
+    }
+  })()
+}
+
+/** Löscht einen Beitrag: in Immich in den Papierkorb, hier mit Stimmen und Favoriten. */
+export async function removeContribution(assetId: string): Promise<void> {
+  await trashAsset(assetId)
+  forget(assetId)
+}
+
+/**
+ * Bilder von «Gäste», die hier niemandem zugeordnet sind (z.B. nach dem
+ * Zurückspielen einer alten Datenbank), würden die Gruppen des Albums erben.
+ * Sie bleiben beim Admin, bis er etwas anderes festlegt.
+ */
+export function guardGuestAssets(assets: ImmichAsset[]): void {
+  const guest = getSetting('guest_user_id')
+  if (!guest) return
+  const db = getDb()
+  const hide = db.prepare(
+    `INSERT OR IGNORE INTO asset_access (asset_id, updated_at) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM contributions WHERE asset_id = ?)`
+  )
+  for (const a of assets) if (a.ownerId === guest) hide.run(a.id, Date.now(), a.id)
+}
+
+/** Bildformat am Inhalt erkannt, nicht an Name oder Angabe des Browsers. */
+export function detectType(b: Buffer): { mime: string; ext: string } | null {
+  if (b.length < 12) return null
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' }
+  if (b.readUInt32BE(0) === 0x89504e47 && b.readUInt32BE(4) === 0x0d0a1a0a) return { mime: 'image/png', ext: 'png' }
+  // «mif1» und «msf1» stehen auch bei AVIF; das nimmt Immich ebenfalls als HEIF an
+  if (b.toString('latin1', 4, 8) === 'ftyp' && /^(heic|heix|heim|heis|hevc|mif1)$/.test(b.toString('latin1', 8, 12))) return { mime: 'image/heic', ext: 'heic' }
+  return null
+}
+
+export type UploadError = 'type' | 'taken' | 'immich'
+
+/**
+ * Lädt ein Bild in ein Album. Rechte und Name stehen in der Datenbank, bevor das
+ * Bild im Immich-Album liegt: Ein gleichzeitiger Abgleich zeigt es nie zu vielen.
+ */
+export async function contribute(
+  user: User,
+  album: { id: number; immich_id: string },
+  file: Buffer,
+  filename: string,
+  date: Date,
+  groups: number[]
+): Promise<{ id: string } | { error: UploadError }> {
+  const type = detectType(file)
+  if (!type) return { error: 'type' }
+  const db = getDb()
+  const stem = filename.replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N} ._()-]/gu, '_').trim().slice(0, 100) || 'Foto'
+  let fresh: string | null = null
+  try {
+    setSetting('guest_user_id', await guestUserId())
+    const up = await uploadAsset(file, type.mime, `${stem}.${type.ext}`, date)
+    const known = db.prepare('SELECT user_id FROM contributions WHERE asset_id = ?').get(up.id) as { user_id: number | null } | undefined
+    if (known && known.user_id !== user.id) return { error: 'taken' }
+    if (!known) {
+      fresh = up.id
+      // Früher gelöscht: Die Datei liegt noch im Papierkorb von «Gäste»
+      if (up.duplicate) await restoreAsset(up.id)
+      db.prepare('INSERT INTO contributions (asset_id, user_id, created_at) VALUES (?, ?, ?)').run(up.id, user.id, Date.now())
+      db.prepare('INSERT INTO asset_credits (asset_id, name) VALUES (?, ?) ON CONFLICT(asset_id) DO UPDATE SET name = excluded.name').run(up.id, user.name)
+    }
+    setVisibility(up.id, groups)
+    await addToAlbum(album.immich_id, up.id).catch(async (err) => {
+      if (!(err instanceof ImmichApiError) || err.status >= 500) throw err
+      await shareWithGuests(album.immich_id)
+      await addToAlbum(album.immich_id, up.id)
+    })
+    // Ohne ersten Stand des Albums gälten sonst alle bisherigen Bilder als neu
+    if (!db.prepare('SELECT 1 FROM album_assets WHERE album_id = ? LIMIT 1').get(album.id)) await syncAlbumAssets(album.id, album.immich_id)
+    db.prepare('INSERT OR IGNORE INTO album_assets (album_id, asset_id, first_seen, notified) VALUES (?, ?, ?, 0)').run(album.id, up.id, Date.now())
+    return { id: up.id }
+  } catch (err) {
+    console.error('[beitrag] Hochladen fehlgeschlagen:', err)
+    if (fresh) await removeContribution(fresh).catch((e) => console.error('[beitrag] Aufräumen fehlgeschlagen:', e))
+    return { error: 'immich' }
+  }
+}

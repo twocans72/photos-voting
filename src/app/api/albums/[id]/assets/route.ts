@@ -2,7 +2,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { findAlbum, getViewer, visibleAssets } from '@/lib/access'
+import { downloadable, findAlbum, getViewer, visibleAssets } from '@/lib/access'
+import { ownContributions } from '@/lib/contributions'
 import { creditsFor } from '@/lib/credits'
 import { getAlbum, getAlbumAssets, ImmichApiError, ImmichAsset } from '@/lib/immich'
 import { recordAssets } from '@/lib/sync'
@@ -35,9 +36,11 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
   }
   const images = assets.filter((a) => a.type === 'IMAGE')
   // Hält die Bildliste des Albums aktuell: Grundlage für Stimmen und «neue Bilder».
-  recordAssets(album.id, images.map((a) => a.id))
+  recordAssets(album.id, images)
   const visible = visibleAssets(viewer, album.id)
   const by = creditsFor(album.id)
+  const dl = downloadable(viewer, Array.from(visible))
+  const own = ownContributions(viewer.userId)
 
   return NextResponse.json(
     images.filter((a) => visible.has(a.id)).map((a) => {
@@ -49,6 +52,8 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
         date: a.fileCreatedAt,
         name: a.originalFileName,
         by: by(a.id),
+        dl: dl.has(a.id),
+        own: own.has(a.id),
         exif: {
           camera: [e.make, e.model].filter(Boolean).join(' ') || null,
           lens: e.lensModel || null,

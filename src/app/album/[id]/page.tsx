@@ -7,10 +7,11 @@ import { communityLevels, EMOJI, Photo, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
 import { pick } from '@/lib/albumText'
 import { useSession } from '@/lib/SessionContext'
-import { Heart, IconArrows, IconClose, SiteFooter, SiteHeader } from '@/components/ui'
+import { Heart, IconArrows, IconClose, IconPlus, SiteFooter, SiteHeader } from '@/components/ui'
 import { Wall } from '@/components/Wall'
 import { Focus } from '@/components/Focus'
 import { Kompass } from '@/components/Kompass'
+import { Contribute } from '@/components/Contribute'
 
 interface AlbumInfo {
   id: number
@@ -22,6 +23,8 @@ interface AlbumInfo {
   lottery: boolean
   lotteryUntil?: string | null
   open: boolean
+  contribute: boolean
+  contributed: number
 }
 
 type Mode = 'mine' | 'all'
@@ -42,6 +45,7 @@ export default function AlbumPage() {
   const [picked, setPicked] = useState<number[]>([]) // Filter nach Stufe (1–4); leer = alle
   const [focusId, setFocusId] = useState<string | null>(null)
   const [kompass, setKompass] = useState(false)
+  const [upload, setUpload] = useState(false)
   const [hint, setHint] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const modeSet = useRef(false)
@@ -53,27 +57,26 @@ export default function AlbumPage() {
     toastTimer.current = setTimeout(() => setToast(null), 3500)
   }, [])
 
+  const fetchPhotos = useCallback(async () => {
+    const r = await fetch(`/api/albums/${id}/assets`, { cache: 'no-store' })
+    if (r.status === 404) throw { notFound: true }
+    const data = await r.json()
+    if (!r.ok) throw { status: data.status || r.status }
+    return (data as Photo[]).sort((a, b) => a.date.localeCompare(b.date))
+  }, [id])
+
   // Bilder des Albums (einmal pro Album)
   useEffect(() => {
     let alive = true
     setPhotos(null)
     setError(null)
-    fetch(`/api/albums/${id}/assets`)
-      .then(async (r) => {
-        if (r.status === 404) throw { notFound: true }
-        const data = await r.json()
-        if (!r.ok) throw { status: data.status || r.status }
-        return data as Photo[]
-      })
-      .then((list) => {
-        if (!alive) return
-        setPhotos(list.sort((a, b) => a.date.localeCompare(b.date)))
-      })
+    fetchPhotos()
+      .then((list) => alive && setPhotos(list))
       .catch((e) => alive && setError(e && (e.notFound || e.status !== undefined) ? e : { status: 0 }))
     return () => {
       alive = false
     }
-  }, [id])
+  }, [fetchPhotos])
 
   // Stimmen und Favoriten (neu laden, wenn sich das Konto ändert)
   const loadRatings = useCallback(async () => {
@@ -101,6 +104,20 @@ export default function AlbumPage() {
   useEffect(() => {
     if (ready) loadRatings().catch(() => {})
   }, [ready, user?.email, loadRatings])
+
+  // Nach dem Hochladen oder Ändern eigener Fotos. Format und Aufnahmezeit liest Immich
+  // erst nach dem Hochladen aus, darum kurz danach ein zweites Mal.
+  const later = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const reload = useCallback(() => {
+    const now = () => {
+      fetchPhotos().then(setPhotos, () => {})
+      loadRatings().catch(() => {})
+    }
+    now()
+    if (later.current) clearTimeout(later.current)
+    later.current = setTimeout(now, 12000)
+  }, [fetchPhotos, loadRatings])
+  useEffect(() => () => void (later.current && clearTimeout(later.current)), [reload])
 
   // Die Anleitung klappt nur beim ersten Besuch auf schmalen Bildschirmen von selbst auf;
   // auf breiten steht die Kurzform ohnehin in der Leiste.
@@ -330,6 +347,12 @@ export default function AlbumPage() {
           )}
           {album && !album.open && <span>{t.votingClosed}</span>}
         </div>
+        {album && (album.contribute || album.contributed > 0) && (
+          <button className="pill" style={{ marginTop: 14 }} onClick={() => setUpload(true)}>
+            {album.contribute && <IconPlus />}
+            {album.contribute ? t.upOpen : t.upMine}
+          </button>
+        )}
       </div>
 
       <main>
@@ -389,6 +412,8 @@ export default function AlbumPage() {
       {kompass && photos && (
         <Kompass title={title} photos={photos} mine={mine} favs={favs} onRate={rate} onFav={toggleFav} onClose={() => setKompass(false)} />
       )}
+
+      {upload && <Contribute albumId={id} onClose={() => setUpload(false)} onChanged={reload} />}
 
       {toast && (
         <div className="glass glass-dk toast" role="status">

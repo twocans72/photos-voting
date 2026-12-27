@@ -18,22 +18,84 @@ function listen(server) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)))
 }
 
+export const OWNER = uuid(700)
+export const GUEST = uuid(701)
+
+/**
+ * Nachgestelltes Immich mit zwei Benutzern: Der Schlüssel «test» gehört dem Betreiber,
+ * «gast» dem Benutzer für Beiträge. `im.guest` hält dessen Dateien, `im.log` die Aufrufe.
+ */
 function fakeImmich(albums) {
-  return http.createServer((req, res) => {
-    let body = ''
-    req.on('data', (c) => (body += c))
-    req.on('end', () => {
+  const im = { guest: new Map(), shared: new Set(), originals: new Map(), log: [], failAdd: false, next: 5000 }
+  const trashed = (id) => im.guest.get(id)?.trashed
+  im.server = http.createServer((req, res) => {
+    const chunks = []
+    req.on('data', (c) => chunks.push(c))
+    req.on('end', async () => {
+      const raw = Buffer.concat(chunks)
+      const body = raw.toString()
+      const guest = req.headers['x-api-key'] === 'gast'
+      if (req.method !== 'GET') im.log.push(`${guest ? 'gast' : 'test'} ${req.method} ${req.url}`)
+      const refuse = (status) => {
+        res.statusCode = status
+        res.end('{}')
+      }
       const json = (d) => {
         res.setHeader('content-type', 'application/json')
         res.end(JSON.stringify(d))
+      }
+      if (req.url === '/api/users/me') return json({ id: guest ? GUEST : OWNER })
+      let hit = req.url.match(/^\/api\/albums\/([0-9a-f-]+)\/(users|assets)$/)
+      if (hit && req.method === 'PUT') {
+        const album = albums.find((a) => a.id === hit[1])
+        if (hit[2] === 'users') {
+          if (guest) return refuse(400)
+          im.shared.add(album.id)
+          return json({})
+        }
+        if (im.failAdd) return refuse(500)
+        if (guest && !im.shared.has(album.id)) return refuse(400)
+        return json(JSON.parse(body).ids.map((id) => {
+          if (album.assets.includes(id)) return { id, success: false, error: 'duplicate' }
+          album.assets.push(id)
+          return { id, success: true }
+        }))
+      }
+      if (req.url === '/api/assets' && req.method === 'POST') {
+        if (!guest) return refuse(403)
+        const form = await new Response(raw, { headers: { 'content-type': req.headers['content-type'] } }).formData()
+        const data = Buffer.from(await form.get('assetData').arrayBuffer())
+        for (const [id, a] of im.guest) if (a.data.equals(data)) return json({ id, status: 'duplicate' })
+        const id = uuid(im.next++)
+        im.guest.set(id, { data, name: form.get('filename'), date: form.get('fileCreatedAt'), trashed: false })
+        res.statusCode = 201
+        return json({ id, status: 'created' })
+      }
+      if (req.url === '/api/assets' && req.method === 'DELETE') {
+        const { ids, force } = JSON.parse(body)
+        if (!guest || force || !ids.every((id) => im.guest.has(id))) return refuse(400)
+        for (const id of ids) im.guest.get(id).trashed = true
+        return refuse(204)
+      }
+      if (req.url === '/api/trash/restore/assets') {
+        for (const id of JSON.parse(body).ids) im.guest.get(id).trashed = false
+        return json({ count: 1 })
+      }
+      hit = req.url.match(/^\/api\/assets\/([0-9a-f-]+)\/original$/)
+      if (hit) {
+        const file = im.guest.get(hit[1])?.data || im.originals.get(hit[1])
+        if (!file) return refuse(404)
+        res.setHeader('content-type', file[0] === 0xff ? 'image/jpeg' : file[0] === 0x89 ? 'image/png' : 'image/heic')
+        return res.end(file)
       }
       if (req.url === '/api/albums') {
         return json(albums.map((a) => ({ id: a.id, albumName: a.name, description: '', assetCount: a.assets.length, albumThumbnailAssetId: a.cover })))
       }
       if (req.url === '/api/search/metadata') {
         const album = albums.find((a) => a.id === JSON.parse(body).albumIds[0])
-        const items = album.assets.map((id, i) => ({
+        const items = album.assets.filter((id) => !trashed(id)).map((id, i) => ({
           id,
+          ownerId: im.guest.has(id) ? GUEST : OWNER,
           type: 'IMAGE',
           originalFileName: `IMG_${i}.jpg`,
           fileCreatedAt: new Date(Date.UTC(2026, 5, 1, 12, i)).toISOString(),
@@ -44,6 +106,10 @@ function fakeImmich(albums) {
         return json({ assets: { items, nextPage: null } })
       }
       const m = req.url.match(/^\/api\/assets\/([0-9a-f-]+)\/thumbnail/)
+      if (m && im.jpeg && /size=(fullsize|preview)/.test(req.url)) {
+        res.setHeader('content-type', 'image/jpeg')
+        return res.end(im.jpeg)
+      }
       if (m) {
         const hue = (Number(m[1].slice(-6)) * 47) % 360
         res.setHeader('content-type', 'image/svg+xml')
@@ -53,6 +119,7 @@ function fakeImmich(albums) {
       res.end()
     })
   })
+  return im
 }
 
 function fakeSmtp(mails) {
@@ -112,15 +179,24 @@ export class Client {
     } catch {}
     return { status: r.status, data, headers: r.headers }
   }
+  /** Schickt eine Datei als Inhalt der Anfrage. */
+  async upload(url, file) {
+    const r = await fetch(this.base + url, { method: 'POST', headers: { cookie: Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join('; ') }, body: file })
+    return { status: r.status, data: await r.json().catch(() => null) }
+  }
+  async file(url) {
+    const r = await fetch(this.base + url, { headers: { cookie: Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join('; ') } })
+    return { status: r.status, headers: r.headers, data: Buffer.from(await r.arrayBuffer()) }
+  }
 }
 
-export async function startApp(albums) {
+export async function startApp(albums, extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'photos-voting-'))
   const file = path.join(dir, 'test.db')
   const mails = []
   const immich = fakeImmich(albums)
   const smtp = fakeSmtp(mails)
-  const immichPort = await listen(immich)
+  const immichPort = await listen(immich.server)
   const smtpPort = await listen(smtp)
   const probe = net.createServer()
   const port = await listen(probe)
@@ -132,6 +208,7 @@ export async function startApp(albums) {
     DATABASE_PATH: file,
     IMMICH_URL: `http://127.0.0.1:${immichPort}`,
     IMMICH_API_KEY: 'test',
+    IMMICH_UPLOAD_API_KEY: 'gast',
     NEXTAUTH_SECRET: 'test-secret',
     NEXTAUTH_URL: `http://127.0.0.1:${port}`,
     ADMIN_PASSWORD: 'admin-test',
@@ -139,6 +216,7 @@ export async function startApp(albums) {
     SMTP_PORT: String(smtpPort),
     SMTP_USER: '',
     NEXT_TELEMETRY_DISABLED: '1',
+    ...extraEnv,
   }
   const migrate = () => {
     const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/migrate.js')], { env, encoding: 'utf8' })
@@ -163,6 +241,7 @@ export async function startApp(albums) {
     base,
     db,
     mails,
+    immich,
     migrate,
     log: () => log,
     tick: async () => (await fetch(base + '/api/cron/tick', { method: 'POST', headers: { 'x-cron-key': 'test-secret' } })).json(),
@@ -187,7 +266,7 @@ export async function startApp(albums) {
       server.kill()
       await new Promise((r) => server.once('exit', r))
       db.close()
-      immich.close()
+      immich.server.close()
       smtp.close()
       fs.rmSync(dir, { recursive: true, force: true })
     },
