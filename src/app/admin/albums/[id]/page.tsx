@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { AlbumGroups, PhotoRights } from '@/components/AdminRights'
 
 interface AssetStat {
   asset_id: string
@@ -54,7 +55,7 @@ export default function AdminAlbumDetailPage() {
   const [participants, setParticipants] = useState<Participant[]>([])
   const [loading, setLoading] = useState(true)
   const [drawing, setDrawing] = useState(false)
-  const [tab, setTab] = useState<'photos' | 'lottery'>('photos')
+  const [tab, setTab] = useState<'rights' | 'photos' | 'lottery'>('rights')
 
   const load = async () => {
     const [albumRes, statsRes, lotteryRes] = await Promise.all([
@@ -122,6 +123,7 @@ export default function AdminAlbumDetailPage() {
 
       <main className="px-8 py-8 max-w-6xl mx-auto">
         <TextsEditor album={album} onSaved={load} />
+        <AlbumGroups albumId={albumId} visible={!!album.is_visible} />
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <StatCard label="Stimmen" value={album.vote_count} />
@@ -138,7 +140,7 @@ export default function AdminAlbumDetailPage() {
         )}
 
         <div className="flex gap-0 mb-6 border-b border-surface-3">
-          {(['photos', 'lottery'] as const).map((t) => (
+          {(['rights', 'photos', 'lottery'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -146,7 +148,7 @@ export default function AdminAlbumDetailPage() {
                 tab === t ? 'border-accent text-accent' : 'border-transparent text-text-muted hover:text-text-secondary'
               }`}
             >
-              {t === 'photos' ? `Bilder (${stats.length} bewertet)` : `Verlosung (${participants.length})`}
+              {t === 'rights' ? 'Sichtbarkeit und Namen' : t === 'photos' ? `Stimmen (${stats.length} bewertet)` : `Verlosung (${participants.length})`}
             </button>
           ))}
           <div className="ml-auto flex items-center gap-3 pb-2">
@@ -160,6 +162,8 @@ export default function AdminAlbumDetailPage() {
             )}
           </div>
         </div>
+
+        {tab === 'rights' && <PhotoRights albumId={albumId} />}
 
         {tab === 'photos' && (
           <div className="space-y-1">

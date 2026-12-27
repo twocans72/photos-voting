@@ -172,14 +172,14 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
           const holding = hold && hold.id === p.id && hold.hl >= 0 ? hold.hl : -1
           const big = (cols / n) * width > 300
           const fav = favs.has(p.id)
-          const exif = exifLine(p)
+          const exif = [t.photoBy(p.by), exifLine(p)].filter(Boolean).join(' · ')
           return (
             <div
               key={p.id}
               data-id={p.id}
               className={`tile lv${level}${popId === p.id ? ' pop' : ''}${canRate ? '' : ' locked'}`}
               style={{ gridColumn: `span ${cols}`, gridRow: `span ${rows}` }}
-              onPointerEnter={exif ? (e) => e.pointerType === 'mouse' && setTone(e.currentTarget) : undefined}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && setTone(e.currentTarget)}
             >
               <button
                 className="hit"
@@ -213,7 +213,7 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
                   </span>
                 )}
               </button>
-              {exif && holding < 0 && <span className="exif">{exif}</span>}
+              {holding < 0 && <span className="exif">{exif}</span>}
               {my > 0 && holding < 0 && (
                 <span className="glass badge" aria-hidden="true">
                   {EMOJI[my]}

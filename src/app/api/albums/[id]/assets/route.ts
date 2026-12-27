@@ -2,12 +2,14 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { getDb } from '@/lib/db'
+import { findAlbum, getViewer, visibleAssets } from '@/lib/access'
+import { creditsFor } from '@/lib/credits'
 import { getAlbum, getAlbumAssets, ImmichApiError, ImmichAsset } from '@/lib/immich'
 import { recordAssets } from '@/lib/sync'
 
 export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  const album = getDb().prepare('SELECT * FROM albums WHERE id = ? AND is_visible = 1 AND gone_at IS NULL').get(params.id) as { id: number; immich_id: string } | undefined
+  const viewer = getViewer()
+  const album = findAlbum<{ id: number; immich_id: string }>(viewer, params.id)
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   let assets: ImmichAsset[]
   try {
@@ -33,9 +35,11 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
   const images = assets.filter((a) => a.type === 'IMAGE')
   // Hält die Bildliste des Albums aktuell: Grundlage für Stimmen und «neue Bilder».
   recordAssets(album.id, images.map((a) => a.id))
+  const visible = visibleAssets(viewer, album.id)
+  const by = creditsFor(album.id)
 
   return NextResponse.json(
-    images.map((a) => {
+    images.filter((a) => visible.has(a.id)).map((a) => {
       const e = a.exifInfo || {}
       return {
         id: a.id,
@@ -43,6 +47,7 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
         h: a.height || e.exifImageHeight || 3,
         date: a.fileCreatedAt,
         name: a.originalFileName,
+        by: by(a.id),
         exif: {
           camera: [e.make, e.model].filter(Boolean).join(' ') || null,
           lens: e.lensModel || null,

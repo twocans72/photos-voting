@@ -1,0 +1,39 @@
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+import { NextRequest, NextResponse } from 'next/server'
+import { getAdminFromRequest } from '@/lib/auth'
+import { getDb } from '@/lib/db'
+import { randomToken } from '@/lib/users'
+
+function editable(id: string): { id: number } | undefined {
+  return getDb().prepare('SELECT id FROM groups WHERE id = ? AND is_public = 0').get(id) as { id: number } | undefined
+}
+
+/** Umbenennen (`name`) oder Einladungslink neu erzeugen/sperren (`invite`: 'new' | 'off'). */
+export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const group = editable(params.id)
+  if (!group) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const body = await request.json().catch(() => ({}))
+  const db = getDb()
+  if (body.name !== undefined) {
+    const name = String(body.name).trim().slice(0, 60)
+    if (!name) return NextResponse.json({ error: 'Name fehlt' }, { status: 400 })
+    if (db.prepare('SELECT 1 FROM groups WHERE name = ? AND id != ?').get(name, group.id)) return NextResponse.json({ error: 'Diese Gruppe gibt es schon' }, { status: 409 })
+    db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(name, group.id)
+  }
+  if (body.invite === 'new' || body.invite === 'off') {
+    db.prepare('UPDATE groups SET invite_token = ? WHERE id = ?').run(body.invite === 'new' ? randomToken(16) : null, group.id)
+  }
+  return NextResponse.json({ ok: true })
+}
+
+/** Löscht die Gruppe. Bilder, die nur für sie frei waren, sieht danach nur noch der Admin. */
+export async function DELETE(_request: NextRequest, { params }: { params: { id: string } }) {
+  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const group = editable(params.id)
+  if (!group) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  getDb().prepare('DELETE FROM groups WHERE id = ?').run(group.id)
+  return NextResponse.json({ ok: true })
+}

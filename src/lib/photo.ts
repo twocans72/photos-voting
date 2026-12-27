@@ -4,6 +4,7 @@ export interface Photo {
   h: number
   date: string
   name: string
+  by: string // von wem das Foto ist
   exif: {
     camera: string | null
     lens: string | null

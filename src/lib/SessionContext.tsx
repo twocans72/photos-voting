@@ -10,8 +10,15 @@ export interface SessionUser {
   notify: boolean
 }
 
+/** Nur gesetzt, wenn im selben Browser auch der Admin angemeldet ist. */
+export interface AdminView {
+  viewAs: number | null
+  groups: { id: number; name: string }[]
+}
+
 interface SessionContextType {
   user: SessionUser | null
+  admin: AdminView | null
   ready: boolean
   refresh: () => Promise<SessionUser | null>
   setUser: (user: SessionUser | null) => void
@@ -21,6 +28,7 @@ interface SessionContextType {
 
 const SessionContext = createContext<SessionContextType>({
   user: null,
+  admin: null,
   ready: false,
   refresh: async () => null,
   setUser: () => {},
@@ -31,6 +39,7 @@ const SessionContext = createContext<SessionContextType>({
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { setLang } = useLang()
   const [user, setUser] = useState<SessionUser | null>(null)
+  const [admin, setAdmin] = useState<AdminView | null>(null)
   const [ready, setReady] = useState(false)
   const [login, setLogin] = useState<null | { reason?: 'fav' }>(null)
 
@@ -39,6 +48,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const res = await fetch('/api/auth/me', { cache: 'no-store' })
       const data = await res.json()
       setUser(data.user)
+      setAdmin(data.admin || null)
       return data.user as SessionUser | null
     } catch {
       return null
@@ -61,7 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const openLogin = useCallback((reason?: 'fav') => setLogin({ reason }), [])
 
   return (
-    <SessionContext.Provider value={{ user, ready, refresh, setUser, openLogin, logout }}>
+    <SessionContext.Provider value={{ user, admin, ready, refresh, setUser, openLogin, logout }}>
       {children}
       {login && <LoginDialog reason={login.reason} onClose={() => setLogin(null)} />}
     </SessionContext.Provider>

@@ -2,6 +2,8 @@ import { getDb } from './db'
 import { extendLotteries } from './lottery'
 import { getAlbums, getAlbumAssets } from './immich'
 import { digestMail, DigestItem, mailConfigured, sendMail } from './mail'
+import { assetSql, countSql, coverSql, Viewer, viewerFor } from './access'
+import { getSetting, setSetting } from './settings'
 
 const MIN = 60 * 1000
 const QUIET_PERIOD = 60 * MIN // so lange muss Ruhe sein, bevor Neues verschickt wird
@@ -75,96 +77,103 @@ export function recordAssets(albumId: number, assetIds: string[]): number {
   return baseline ? 0 : added
 }
 
+/** Bildliste eines Albums sofort nachführen. */
+export async function syncAlbumAssets(albumId: number, immichId: string): Promise<void> {
+  const assets = await getAlbumAssets(immichId, false)
+  recordAssets(albumId, assets.filter((a) => a.type === 'IMAGE').map((a) => a.id))
+}
+
 async function syncVisibleAssets(): Promise<void> {
   const db = getDb()
   const albums = db.prepare('SELECT id, immich_id FROM albums WHERE is_visible = 1 AND gone_at IS NULL').all() as { id: number; immich_id: string }[]
   for (const album of albums) {
     try {
-      const assets = await getAlbumAssets(album.immich_id, false)
-      recordAssets(album.id, assets.filter((a) => a.type === 'IMAGE').map((a) => a.id))
+      await syncAlbumAssets(album.id, album.immich_id)
     } catch (err) {
       console.error(`[sync] Album ${album.id}: Bilder konnten nicht gelesen werden:`, err)
     }
   }
 }
 
-function getSetting(key: string): string | null {
-  const row = getDb().prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined
-  return row ? row.value : null
+/** Neues in einem Album, so wie es ein bestimmtes Konto sieht. */
+function digestItems(viewer: Viewer): DigestItem[] {
+  const db = getDb()
+  const text = `COALESCE(NULLIF(a.title_de, ''), a.title) AS title, NULLIF(a.title_en, '') AS titleEn, ${coverSql(viewer, 'a')} AS coverAssetId`
+  const albums = db
+    .prepare(
+      `SELECT a.id AS albumId, ${text}, ${countSql(viewer, 'a.id')} AS count
+       FROM albums a WHERE a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(a.announced, 0) = 0 ORDER BY a.sort_order ASC`
+    )
+    .all() as Omit<DigestItem, 'isNewAlbum'>[]
+  const photos = db
+    .prepare(
+      `SELECT a.id AS albumId, ${text}, COUNT(*) AS count
+       FROM album_assets aa JOIN albums a ON a.id = aa.album_id
+       WHERE aa.notified = 0 AND a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(a.announced, 0) = 1
+         AND ${assetSql(viewer, 'aa.asset_id', 'aa.album_id')}
+       GROUP BY a.id ORDER BY a.sort_order ASC`
+    )
+    .all() as Omit<DigestItem, 'isNewAlbum'>[]
+  return [...albums.filter((a) => a.count > 0).map((a) => ({ ...a, isNewAlbum: true })), ...photos.map((a) => ({ ...a, isNewAlbum: false }))]
 }
 
-function setSetting(key: string, value: string): void {
-  getDb().prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value)
-}
-
-interface PendingAlbum {
-  id: number
-  title: string
-  title_en: string | null
-  cover_asset_id: string | null
-  asset_count: number
-  visible_at: number | null
-}
-interface PendingAssets {
-  id: number
-  title: string
-  title_en: string | null
-  cover_asset_id: string | null
-  n: number
-  latest: number
-}
-
-/** Verschickt die Sammelmail, wenn es Neues gibt, Ruhe eingekehrt ist und die letzte Mail lange genug her ist. */
+/**
+ * Verschickt die Sammelmail, wenn es Neues gibt, Ruhe eingekehrt ist und die
+ * letzte Mail lange genug her ist. Jedes Konto bekommt nur, was es sehen darf;
+ * wer nichts Neues sieht, bekommt keine Mail.
+ */
 async function maybeSendDigest(): Promise<string> {
   const db = getDb()
   const now = Date.now()
+  // Ein Album, das noch keine Gruppe sieht, wartet mit der Ankündigung, bis es geteilt wird.
   const newAlbums = db
-    .prepare(`SELECT id, COALESCE(NULLIF(title_de, ''), title) AS title, NULLIF(title_en, '') AS title_en, cover_asset_id, asset_count, visible_at
-       FROM albums WHERE is_visible = 1 AND gone_at IS NULL AND COALESCE(announced, 0) = 0`)
-    .all() as PendingAlbum[]
+    .prepare(
+      `SELECT a.id, a.visible_at AS latest FROM albums a
+       WHERE a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(a.announced, 0) = 0
+         AND (EXISTS (SELECT 1 FROM album_groups g WHERE g.album_id = a.id)
+           OR EXISTS (SELECT 1 FROM asset_groups g JOIN album_assets aa ON aa.asset_id = g.asset_id WHERE aa.album_id = a.id))`
+    )
+    .all() as { id: number; latest: number | null }[]
   const newAssets = db
     .prepare(
-      `SELECT a.id, COALESCE(NULLIF(a.title_de, ''), a.title) AS title, NULLIF(a.title_en, '') AS title_en, a.cover_asset_id, COUNT(*) AS n, MAX(aa.first_seen) AS latest
+      `SELECT a.id, MAX(aa.first_seen) AS latest
        FROM album_assets aa JOIN albums a ON a.id = aa.album_id
        WHERE aa.notified = 0 AND a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(a.announced, 0) = 1
        GROUP BY a.id`
     )
-    .all() as PendingAssets[]
-  if (newAlbums.length === 0 && newAssets.length === 0) return 'nothing-new'
+    .all() as { id: number; latest: number | null }[]
+  const pending = [...newAlbums, ...newAssets]
+  if (pending.length === 0) return 'nothing-new'
 
-  const latest = Math.max(0, ...newAlbums.map((a) => a.visible_at || 0), ...newAssets.map((a) => a.latest || 0))
+  const latest = Math.max(0, ...pending.map((a) => a.latest || 0))
   if (now - latest < QUIET_PERIOD) return 'waiting-for-quiet'
   const last = parseInt(getSetting('last_digest_at') || '0', 10)
   if (now - last < MIN_GAP) return 'waiting-for-gap'
 
-  const items: DigestItem[] = [
-    ...newAlbums.map((a) => ({ albumId: a.id, title: a.title, titleEn: a.title_en, coverAssetId: a.cover_asset_id, isNewAlbum: true, count: a.asset_count })),
-    ...newAssets.map((a) => ({ albumId: a.id, title: a.title, titleEn: a.title_en, coverAssetId: a.cover_asset_id, isNewAlbum: false, count: a.n })),
-  ]
-  const recipients = db.prepare('SELECT email, lang, unsub_token FROM users WHERE notify = 1').all() as {
-    email: string
-    lang: 'de' | 'en'
-    unsub_token: string
-  }[]
+  const recipients = (
+    db.prepare('SELECT email, lang, unsub_token FROM users WHERE notify = 1').all() as { email: string; lang: 'de' | 'en'; unsub_token: string }[]
+  )
+    .map((r) => ({ ...r, items: digestItems(viewerFor(r.email)) }))
+    .filter((r) => r.items.length > 0)
 
+  // Vor dem Versand festhalten, was gemeldet wird: was währenddessen dazukommt, bleibt neu.
+  const seen = db.prepare('SELECT album_id, asset_id FROM album_assets WHERE notified = 0').all() as { album_id: number; asset_id: string }[]
   let sent = 0
   if (recipients.length > 0) {
     if (!mailConfigured()) return 'smtp-not-configured'
     for (const r of recipients) {
-      const mail = digestMail(r.lang === 'en' ? 'en' : 'de', items, r.unsub_token)
+      const mail = digestMail(r.lang === 'en' ? 'en' : 'de', r.items, r.unsub_token)
       if (await sendMail({ to: r.email, ...mail })) sent++
     }
     if (sent === 0) return 'all-sends-failed'
   }
 
-  const ids = items.map((i) => i.albumId)
-  const tx = db.transaction(() => {
-    for (const id of ids) {
-      db.prepare('UPDATE albums SET announced = 1 WHERE id = ?').run(id)
-      db.prepare('UPDATE album_assets SET notified = 1 WHERE album_id = ?').run(id)
-    }
-  })
-  tx()
+  const ids = new Set(pending.map((a) => a.id))
+  db.transaction(() => {
+    for (const a of newAlbums) db.prepare('UPDATE albums SET announced = 1 WHERE id = ?').run(a.id)
+    const done = db.prepare('UPDATE album_assets SET notified = 1 WHERE album_id = ? AND asset_id = ?')
+    for (const s of seen) if (ids.has(s.album_id)) done.run(s.album_id, s.asset_id)
+  })()
   if (sent > 0) setSetting('last_digest_at', String(now))
   return `sent-${sent}`
 }

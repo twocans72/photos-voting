@@ -1,6 +1,6 @@
 # Betrieb
 
-Stand: 18.11.2026 (Umbau auf Wand, Konten und Benachrichtigungen).
+Stand: 27.12.2026 (Gruppen und Rechte pro Bild).
 
 ## Aufbau
 
@@ -16,6 +16,23 @@ Stand: 18.11.2026 (Umbau auf Wand, Konten und Benachrichtigungen).
 - Beim Umbau am 14.12.2026 haben alle bestehenden Alben ihren damaligen Immich-Namen und ihre Beschreibung als deutsche Fassung übernommen.
 - Fehlt ein Album beim Sync in Immich, wird es gelöscht, wenn niemand es bewertet oder als Favorit hat. Sonst bekommt es `gone_at`, ist öffentlich weg und erscheint im Admin nur unter «Alle» mit «Nicht mehr in Immich». Liefert Immich gar keine Alben, wird nichts gelöscht.
 - Schema und Migrationen: `scripts/migrate.js`, läuft bei jedem Containerstart.
+
+## Gruppen und Rechte
+
+Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder, Zahlen oder Titelbilder an Besucher gibt, geht über `assetSql()`; neue Seiten und Endpunkte ebenso.
+
+- **Zwei Schalter:** «Sichtbar» (`albums.is_visible`) veröffentlicht ein Album überhaupt, die Gruppen (`album_groups`) legen fest, für wen. Sichtbar ohne Gruppe heisst: nur der Admin.
+- **«Öffentlich»** ist eine feste Gruppe (`groups.is_public = 1`) und meint alle, auch ohne Konto.
+- **Ausnahmen** hängen am Bild und ersetzen die Gruppen des Albums ganz: Steht ein Bild in `asset_access`, gelten nur seine `asset_groups`; ohne Eintrag dort sieht es nur der Admin. Sie gelten in jedem Album, in dem das Bild liegt. Ein Album erscheint auch bei Leuten, für die nur ein einzelnes Bild darin frei ist.
+- **Mitglieder** (`group_members`) hängen an der E-Mail-Adresse, nicht am Konto; man kann sie vor der ersten Anmeldung eintragen. Dabei geht keine Mail hinaus. Der Einladungslink (`/beitreten?t=…`) nimmt auf, wer sich anmeldet.
+- **Admin** ist die Anmeldung unter `/admin`, nicht dein Konto. In diesem Browser siehst du auf der Website alles und kannst unten links «Ansehen als» wählen. Dein Konto auf anderen Geräten sieht nur, was seine Gruppen dürfen; trag dich dort selbst ein.
+- **Bilder** gibt der Proxy nur an Leute, die sie sehen dürfen, und nur für den eigenen Browser-Speicher (`private`, ein Tag). Wer ein Bild schon geladen hatte, kann es nach einem Entzug bis zu einem Tag lang noch im Browser haben. Titelbilder in Mails tragen einen signierten Link (60 Tage, nur dieses Vorschaubild); er hängt an `NEXTAUTH_SECRET`.
+- **Name am Foto:** `asset_credits`, sonst der Standardname aus `settings.photographer`, beides im Admin.
+- **Umstellung:** Beim ersten Start wurden alle sichtbaren Alben «Öffentlich» (`settings.groups_v1`). `album_groups.can_contribute` ist für das Beitragen vorbereitet und wird noch nicht benutzt.
+
+## Tests
+
+`npm test` baut die App und prüft die Rechte gegen ein nachgestelltes Immich und eine leere Datenbank im Temp-Ordner. Wer an Rechten, Abfragen für Besucher oder der Sammelmail etwas ändert, lässt sie laufen und ergänzt sie.
 
 ## Umgebungsvariablen
 
@@ -44,6 +61,8 @@ Zwei Stolpersteine auf der NAS (beide am 18.11.2026 behoben):
 3. verschickt die Sammelmail, wenn es Neues gibt, seit 60 Minuten nichts mehr dazukam und die letzte Sammelmail mindestens 20 Stunden her ist.
 
 Neu ist ein Album, das sichtbar geschaltet wurde und noch nie angekündigt war (`albums.announced = 0`). Neue Bilder sind Einträge in `album_assets` mit `notified = 0`. Der erste Stand eines Albums gilt als Ausgangslage und löst keine Mail aus.
+
+Jedes Konto bekommt nur, was es sehen darf; wer nichts Neues sieht, bekommt keine Mail. Ein sichtbares Album ohne Gruppe wartet mit der Ankündigung, und die Ruhezeit beginnt mit jeder Änderung an seinen Gruppen neu. Was schon gemeldet ist und erst später für eine Gruppe freigegeben wird, löst keine Mail mehr aus.
 
 ## Stimmen, Favoriten, Konten
 

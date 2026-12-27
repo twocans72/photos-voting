@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { signedPreviewPath } from './access'
 import { baseUrl } from './users'
 
 type Lang = 'de' | 'en'
@@ -126,7 +127,7 @@ export function digestMail(lang: Lang, items: DigestItem[], unsubToken: string):
     .map((i) => {
       const url = `${base}/album/${i.albumId}`
       const img = i.coverAssetId
-        ? `<a href="${url}"><img src="${base}/api/proxy/thumbnail/${i.coverAssetId}?size=preview" alt="" width="504" style="display:block;width:100%;max-width:504px;height:auto;border-radius:10px;margin:0 0 12px"></a>`
+        ? `<a href="${url}"><img src="${esc(base + signedPreviewPath(i.coverAssetId))}" alt="" width="504" style="display:block;width:100%;max-width:504px;height:auto;border-radius:10px;margin:0 0 12px"></a>`
         : ''
       return `<div style="margin:0 0 28px">${img}<div style="font-size:20px;font-weight:bold;margin:0 0 4px">${esc(title(i))}</div><div style="color:#6b6480;margin:0 0 14px">${line(i)}</div>${button(url, de ? 'Ansehen und bewerten' : 'View and rate')}</div>`
     })

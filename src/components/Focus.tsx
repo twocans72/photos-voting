@@ -52,7 +52,7 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
   const fav = favs.has(photo.id)
   const counts = all[photo.id]
   const total = counts ? counts[0] + counts[1] + counts[2] + counts[3] : 0
-  const caption = [exifLine(photo), total ? t.votes(total) : null].filter(Boolean).join(' · ')
+  const caption = [t.photoBy(photo.by), exifLine(photo), total ? t.votes(total) : null].filter(Boolean).join(' · ')
 
   return (
     <div className="focus" role="dialog" aria-modal="true" aria-label={t.tileUnrated(index + 1)}>
@@ -95,7 +95,7 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
           <IconNext />
         </button>
       </div>
-      {caption && <div className="caption">{caption}</div>}
+      <div className="caption">{caption}</div>
       <button className="glass fround close" aria-label={t.focusClose} onClick={onClose}>
         <IconClose />
       </button>

@@ -92,16 +92,4 @@ export async function getAlbumAssets(albumId: string, withExif = true): Promise<
   }
   return all
 }
-export function getThumbnailUrl(assetId: string, size: 'thumbnail' | 'preview' = 'thumbnail'): string {
-  return `${IMMICH_URL}/api/assets/${assetId}/thumbnail?size=${size}`
-}
-export function getOriginalUrl(assetId: string): string {
-  return `${IMMICH_URL}/api/assets/${assetId}/original`
-}
-export function getProxyThumbnailUrl(assetId: string, size: 'thumbnail' | 'preview' = 'thumbnail'): string {
-  return `/api/proxy/thumbnail/${assetId}?size=${size}`
-}
-export function getProxyOriginalUrl(assetId: string): string {
-  return `/api/proxy/original/${assetId}`
-}
 export { IMMICH_URL, IMMICH_API_KEY }

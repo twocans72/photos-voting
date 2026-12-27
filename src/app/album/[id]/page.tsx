@@ -224,9 +224,18 @@ export default function AlbumPage() {
         <SiteHeader />
         <main className="page">
           <h1 className="display">{t.albumNotFound}</h1>
-          <Link className="pill" href="/">
-            ← {t.allAlbums}
-          </Link>
+          <p>{t.albumNotForYou}</p>
+          {ready && !user && <p>{t.albumMaybeSignIn}</p>}
+          <p style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
+            {ready && !user && (
+              <button className="pill pill-solid" onClick={() => openLogin()}>
+                {t.signIn}
+              </button>
+            )}
+            <Link className="pill" href="/">
+              ← {t.allAlbums}
+            </Link>
+          </p>
         </main>
       </>
     )

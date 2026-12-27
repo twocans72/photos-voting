@@ -6,19 +6,18 @@ import { getDb } from '@/lib/db'
 import { cookieOptions, COOKIE_NAMES, getUser, getVisitor, ipHash, randomToken } from '@/lib/users'
 import { getVotingStatus } from '@/types'
 import { publicLottery } from '@/lib/lottery'
+import { canSeeAsset, findAlbum, getViewer, visibleAssets } from '@/lib/access'
 import type { Album } from '@/types'
-
-function loadAlbum(id: string): Album | undefined {
-  return getDb().prepare('SELECT * FROM albums WHERE id = ? AND is_visible = 1 AND gone_at IS NULL').get(id) as Album | undefined
-}
 
 /** Album-Kopf, eigene Stimmen und Favoriten sowie die Verteilung aller Stimmen. */
 export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  const album = loadAlbum(params.id)
+  const viewer = getViewer()
+  const album = findAlbum<Album>(viewer, params.id)
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const db = getDb()
   const user = getUser()
   const visitor = getVisitor()
+  const visible = visibleAssets(viewer, album.id)
 
   const all: Record<string, [number, number, number, number]> = {}
   const rows = db.prepare('SELECT asset_id, value, COUNT(*) AS c FROM ratings WHERE album_id = ? GROUP BY asset_id, value').all(album.id) as {
@@ -28,6 +27,7 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
   }[]
   let total = 0
   for (const r of rows) {
+    if (!visible.has(r.asset_id)) continue
     if (!all[r.asset_id]) all[r.asset_id] = [0, 0, 0, 0]
     all[r.asset_id][r.value - 1] = r.c
     total += r.c
@@ -42,10 +42,10 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
           value: number
         }[])
       : []
-  for (const r of mineRows) mine[r.asset_id] = r.value
+  for (const r of mineRows) if (visible.has(r.asset_id)) mine[r.asset_id] = r.value
 
   const favs = user
-    ? (db.prepare('SELECT asset_id FROM favorites WHERE album_id = ? AND user_id = ?').all(album.id, user.id) as { asset_id: string }[]).map((r) => r.asset_id)
+    ? (db.prepare('SELECT asset_id FROM favorites WHERE album_id = ? AND user_id = ?').all(album.id, user.id) as { asset_id: string }[]).map((r) => r.asset_id).filter((a) => visible.has(a))
     : []
 
   const lottery = publicLottery(album)
@@ -56,7 +56,7 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
       title_en: album.title_en || null,
       description: album.description_de || null,
       description_en: album.description_en || null,
-      asset_count: album.asset_count,
+      asset_count: visible.size,
       lottery: !!lottery,
       lotteryUntil: lottery ? lottery.until : null,
       open: getVotingStatus(album).isOpen,
@@ -70,7 +70,8 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
 
 /** Stimme setzen (1–4) oder mit 0 zurücknehmen. Ohne Konto zählt ein Cookie pro Gerät. */
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
-  const album = loadAlbum(params.id)
+  const viewer = getViewer()
+  const album = findAlbum<Album>(viewer, params.id)
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!getVotingStatus(album).isOpen) return NextResponse.json({ error: 'closed' }, { status: 403 })
 
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   if (!Number.isInteger(value) || value < 0 || value > 4) return NextResponse.json({ error: 'invalid_value' }, { status: 400 })
 
   const db = getDb()
-  if (!db.prepare('SELECT 1 FROM album_assets WHERE album_id = ? AND asset_id = ?').get(album.id, assetId)) {
+  if (!canSeeAsset(viewer, assetId, album.id)) {
     return NextResponse.json({ error: 'unknown_asset' }, { status: 400 })
   }
 

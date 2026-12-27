@@ -1,0 +1,46 @@
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+import { NextRequest, NextResponse } from 'next/server'
+import { getAdminFromRequest } from '@/lib/auth'
+import { getDb } from '@/lib/db'
+import { validGroupIds } from '@/lib/groups'
+
+/**
+ * Rechte und Namen für mehrere Bilder auf einmal.
+ * `groups`: null = wie Album, [] = nur der Admin, sonst genau diese Gruppen.
+ * `credit`: Name, von wem das Foto ist; null oder leer = Standardname.
+ */
+export async function POST(request: NextRequest) {
+  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const body = await request.json().catch(() => ({}))
+  const ids: unknown = body.assetIds
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 20000 || !ids.every((i) => typeof i === 'string')) return NextResponse.json({ error: 'Keine Bilder gewählt' }, { status: 400 })
+  const groups = body.groups === undefined || body.groups === null ? null : validGroupIds(body.groups)
+  if (body.groups !== undefined && body.groups !== null && !groups) return NextResponse.json({ error: 'Unbekannte Gruppe' }, { status: 400 })
+
+  const db = getDb()
+  const known = db.prepare('SELECT 1 FROM album_assets WHERE asset_id = ?')
+  if (!ids.every((id) => known.get(id))) return NextResponse.json({ error: 'Unbekanntes Bild' }, { status: 400 })
+
+  db.transaction(() => {
+    if (body.groups !== undefined) {
+      const clear = db.prepare('DELETE FROM asset_access WHERE asset_id = ?') // nimmt asset_groups mit
+      const mark = db.prepare('INSERT INTO asset_access (asset_id, updated_at) VALUES (?, ?)')
+      const allow = db.prepare('INSERT INTO asset_groups (asset_id, group_id) VALUES (?, ?)')
+      for (const id of ids) {
+        clear.run(id)
+        if (!groups) continue
+        mark.run(id, Date.now())
+        for (const g of groups) allow.run(id, g)
+      }
+    }
+    if (body.credit !== undefined) {
+      const name = String(body.credit || '').trim().slice(0, 80)
+      const set = db.prepare('INSERT INTO asset_credits (asset_id, name) VALUES (?, ?) ON CONFLICT(asset_id) DO UPDATE SET name = excluded.name')
+      const unset = db.prepare('DELETE FROM asset_credits WHERE asset_id = ?')
+      for (const id of ids) name ? set.run(id, name) : unset.run(id)
+    }
+  })()
+  return NextResponse.json({ ok: true })
+}

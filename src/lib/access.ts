@@ -1,0 +1,137 @@
+import { cookies } from 'next/headers'
+import { createHmac, timingSafeEqual } from 'crypto'
+import { getAdminFromRequest } from './auth'
+import { getDb } from './db'
+import { getUser } from './users'
+
+// Die eine Stelle, die entscheidet, wer welches Bild sieht. Jede Abfrage, die
+// Bilder, Zahlen oder Titelbilder an Besucher gibt, geht über assetSql().
+
+/** `all` = sieht alles (Admin); sonst zählen die Gruppen. */
+export interface Viewer {
+  all: boolean
+  groups: number[]
+}
+
+export interface Group {
+  id: number
+  name: string
+  is_public: number
+}
+
+export const VIEW_AS_COOKIE = 'view_as'
+
+export function publicGroupId(): number {
+  const row = getDb().prepare('SELECT id FROM groups WHERE is_public = 1').get() as { id: number } | undefined
+  if (!row) throw new Error('Gruppe «Öffentlich» fehlt, scripts/migrate.js ausführen')
+  return row.id
+}
+
+/** Rechte einer Adresse: «Öffentlich» und alle Gruppen, in denen sie steht. */
+export function viewerFor(email: string | null): Viewer {
+  const groups = [publicGroupId()]
+  if (email) {
+    const rows = getDb().prepare('SELECT group_id FROM group_members WHERE email = ?').all(email) as { group_id: number }[]
+    groups.push(...rows.map((r) => r.group_id))
+  }
+  return { all: false, groups }
+}
+
+/** Gruppe, als die der Admin die Website gerade ansieht, sonst null. */
+export function viewAs(): Group | null {
+  const id = Number(cookies().get(VIEW_AS_COOKIE)?.value)
+  if (!Number.isInteger(id) || id <= 0) return null
+  return (getDb().prepare('SELECT id, name, is_public FROM groups WHERE id = ?').get(id) as Group | undefined) || null
+}
+
+/** Wer die aktuelle Anfrage stellt. Der Admin sieht alles, ausser er schaut als Gruppe. */
+export function getViewer(): Viewer {
+  if (getAdminFromRequest()) {
+    const as = viewAs()
+    return as ? { all: false, groups: [publicGroupId(), as.id] } : { all: true, groups: [] }
+  }
+  return viewerFor(getUser()?.email || null)
+}
+
+function idList(viewer: Viewer): string {
+  return viewer.groups.filter((n) => Number.isInteger(n)).join(',') || '-1'
+}
+
+/**
+ * SQL-Bedingung «dieser Betrachter sieht das Bild». `asset` und `album` sind
+ * Spaltennamen der umgebenden Abfrage (nie Eingaben von aussen).
+ */
+export function assetSql(viewer: Viewer, asset: string, album: string): string {
+  if (viewer.all) return '1'
+  const ids = idList(viewer)
+  return `(CASE WHEN EXISTS (SELECT 1 FROM asset_access acc WHERE acc.asset_id = ${asset})
+    THEN EXISTS (SELECT 1 FROM asset_groups asg WHERE asg.asset_id = ${asset} AND asg.group_id IN (${ids}))
+    ELSE EXISTS (SELECT 1 FROM album_groups alg WHERE alg.album_id = ${album} AND alg.group_id IN (${ids})) END)`
+}
+
+/** SQL-Bedingung «dieser Betrachter sieht das Album»: über seine Gruppen oder weil darin ein Bild für ihn frei ist. */
+export function albumSql(viewer: Viewer, album: string): string {
+  if (viewer.all) return '1'
+  return `(EXISTS (SELECT 1 FROM album_groups alg WHERE alg.album_id = ${album} AND alg.group_id IN (${idList(viewer)}))
+    OR EXISTS (SELECT 1 FROM album_assets va WHERE va.album_id = ${album} AND ${assetSql(viewer, 'va.asset_id', 'va.album_id')}))`
+}
+
+/** Titelbild für diesen Betrachter: das aus Immich, sonst sein bestbewertetes erlaubtes Bild. */
+export function coverSql(viewer: Viewer, albumAlias: string): string {
+  const allowed = `SELECT ca.asset_id FROM album_assets ca WHERE ca.album_id = ${albumAlias}.id AND ${assetSql(viewer, 'ca.asset_id', 'ca.album_id')}`
+  return `COALESCE((${allowed} AND ca.asset_id = ${albumAlias}.cover_asset_id),
+    (${allowed} ORDER BY (SELECT AVG(cr.value) FROM ratings cr WHERE cr.asset_id = ca.asset_id) DESC, ca.asset_id LIMIT 1))`
+}
+
+/** Anzahl Bilder, die dieser Betrachter im Album sieht. */
+export function countSql(viewer: Viewer, album: string): string {
+  return `(SELECT COUNT(*) FROM album_assets na WHERE na.album_id = ${album} AND ${assetSql(viewer, 'na.asset_id', 'na.album_id')})`
+}
+
+/** Öffentliches Album, wenn der Betrachter es sehen darf. Sonst undefined, ohne zu verraten, ob es existiert. */
+export function findAlbum<T>(viewer: Viewer, id: string | number): T | undefined {
+  return getDb().prepare(`SELECT a.* FROM albums a WHERE a.id = ? AND a.is_visible = 1 AND a.gone_at IS NULL AND ${albumSql(viewer, 'a.id')}`).get(id) as T | undefined
+}
+
+/** Alle Bilder eines Albums, die der Betrachter sieht. */
+export function visibleAssets(viewer: Viewer, albumId: number): Set<string> {
+  const rows = getDb()
+    .prepare(`SELECT aa.asset_id FROM album_assets aa WHERE aa.album_id = ? AND ${assetSql(viewer, 'aa.asset_id', 'aa.album_id')}`)
+    .all(albumId) as { asset_id: string }[]
+  return new Set(rows.map((r) => r.asset_id))
+}
+
+/** Sieht der Betrachter dieses Bild in einem sichtbaren Album (oder genau in `albumId`)? */
+export function canSeeAsset(viewer: Viewer, assetId: string, albumId?: number): boolean {
+  return !!getDb()
+    .prepare(
+      `SELECT 1 FROM album_assets aa JOIN albums a ON a.id = aa.album_id
+       WHERE aa.asset_id = ? AND (? IS NULL OR aa.album_id = ?) AND a.is_visible = 1 AND a.gone_at IS NULL
+       AND ${assetSql(viewer, 'aa.asset_id', 'aa.album_id')} LIMIT 1`
+    )
+    .get(assetId, albumId ?? null, albumId ?? null)
+}
+
+// ── Signierte Bildlinks für Mails ──
+// Mailprogramme sind nicht angemeldet. Der Link gilt nur für dieses eine
+// Vorschaubild und läuft ab.
+
+const MAIL_LINK_DAYS = 60
+
+function signature(assetId: string, expires: string): string | null {
+  const secret = process.env.NEXTAUTH_SECRET
+  return secret ? createHmac('sha256', secret).update(`mail-image:${assetId}:${expires}`).digest('hex') : null
+}
+
+/** Pfad des Vorschaubilds samt Signatur. */
+export function signedPreviewPath(assetId: string): string {
+  const expires = String(Date.now() + MAIL_LINK_DAYS * 24 * 60 * 60 * 1000)
+  const sig = signature(assetId, expires)
+  return `/api/proxy/thumbnail/${assetId}?size=preview${sig ? `&e=${expires}&s=${sig}` : ''}`
+}
+
+export function validSignature(assetId: string, expires: string | null, given: string | null): boolean {
+  if (!expires || !given || !/^\d{1,15}$/.test(expires) || !/^[a-f0-9]{64}$/.test(given) || Number(expires) < Date.now()) return false
+  const sig = signature(assetId, expires)
+  return !!sig && timingSafeEqual(Buffer.from(sig), Buffer.from(given))
+}

@@ -4,8 +4,9 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
 import { getUser, ipHash } from '@/lib/users'
+import { assetSql, canSeeAsset, getViewer } from '@/lib/access'
 
-/** Alle Favoriten des Kontos, über alle sichtbaren Alben. */
+/** Alle Favoriten des Kontos, über alle Alben und Bilder, die es (noch) sehen darf. */
 export async function GET() {
   const user = getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
@@ -14,7 +15,7 @@ export async function GET() {
       `SELECT f.asset_id, f.album_id, COALESCE(NULLIF(a.title_de, ''), a.title) AS album_title, NULLIF(a.title_en, '') AS album_title_en, r.value
        FROM favorites f JOIN albums a ON a.id = f.album_id
        LEFT JOIN ratings r ON r.asset_id = f.asset_id AND r.user_id = f.user_id
-       WHERE f.user_id = ? AND a.is_visible = 1 AND a.gone_at IS NULL
+       WHERE f.user_id = ? AND a.is_visible = 1 AND a.gone_at IS NULL AND ${assetSql(getViewer(), 'f.asset_id', 'f.album_id')}
        ORDER BY a.sort_order ASC, f.created_at DESC`
     )
     .all(user.id)
@@ -30,7 +31,8 @@ export async function POST(request: NextRequest) {
   const albumId = Number(body.albumId)
   const on = !!body.on
   const db = getDb()
-  if (!db.prepare('SELECT 1 FROM album_assets aa JOIN albums a ON a.id = aa.album_id WHERE aa.album_id = ? AND aa.asset_id = ? AND a.is_visible = 1').get(albumId, assetId)) {
+  // Entfernen geht immer, setzen nur bei Bildern, die das Konto sieht
+  if (on && (!Number.isInteger(albumId) || !canSeeAsset(getViewer(), assetId, albumId))) {
     return NextResponse.json({ error: 'unknown_asset' }, { status: 400 })
   }
   const now = Date.now()
