@@ -1,5 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
+import http from 'node:http'
 import { Client, startApp, uuid } from './helpers.mjs'
 
 // Svalbard: das Beispiel aus dem Plan. Titelbild ist das Bild, das am wenigsten Leute sehen dürfen.
@@ -84,6 +85,20 @@ test('nicht sichtbare Alben, kaputte IDs und das Original gibt es nicht', async 
   for (const p of ['/api/proxy/thumbnail/..%2F..%2Falbums', '/api/proxy/thumbnail/x', `/api/proxy/original/${GLACIER}`]) assert.equal((await admin.req(p)).status, 404)
   const r = await anon.req(`/api/proxy/thumbnail/${GLACIER}`)
   assert.match(r.headers.get('cache-control'), /private/)
+})
+
+test('der Bildoptimierer von Next holt keine fremden Adressen', async () => {
+  let asked = 0
+  const other = http.createServer((_req, res) => {
+    asked++
+    res.setHeader('content-type', 'image/png')
+    res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
+  })
+  await new Promise((r) => other.listen(0, '127.0.0.1', r))
+  const url = encodeURIComponent(`http://127.0.0.1:${other.address().port}/a.png`)
+  assert.equal((await anon.req(`/_next/image?url=${url}&w=64&q=75`)).status, 404)
+  assert.equal(asked, 0)
+  other.close()
 })
 
 test('Stimmen, Favoriten und Zahlen verraten nichts über verborgene Bilder', async () => {
