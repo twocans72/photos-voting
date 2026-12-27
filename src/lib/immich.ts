@@ -16,6 +16,7 @@ export interface ImmichAlbum {
 }
 export interface ImmichAsset {
   id: string
+  ownerId?: string
   originalFileName: string
   fileCreatedAt: string
   fileModifiedAt: string
@@ -92,4 +93,70 @@ export async function getAlbumAssets(albumId: string, withExif = true): Promise<
   }
   return all
 }
+// ── Hochladen ──
+// Beiträge gehören dem Immich-Benutzer «Gäste» und laufen über dessen eigenen
+// Schlüssel. So landen sie nicht in der Timeline des Betreibers, und mit diesem
+// Schlüssel lassen sich nur Beiträge löschen.
+
+const UPLOAD_KEY = process.env.IMMICH_UPLOAD_API_KEY || ''
+
+export function uploadConfigured(): boolean {
+  return !!UPLOAD_KEY
+}
+
+async function call<R>(key: string, method: string, path: string, body?: unknown): Promise<R> {
+  const form = body instanceof FormData
+  const res = await fetch(`${IMMICH_URL}${path}`, {
+    method,
+    headers: { 'x-api-key': key, ...(form || body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: form ? body : body === undefined ? undefined : JSON.stringify(body),
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new ImmichApiError(res.status, `${method} ${path}`)
+  const text = await res.text()
+  return (text ? JSON.parse(text) : null) as R
+}
+
+let guest: string | null = null
+/** ID des Immich-Benutzers, dem die Beiträge gehören. */
+export async function guestUserId(): Promise<string> {
+  if (!guest) guest = (await call<{ id: string }>(UPLOAD_KEY, 'GET', '/api/users/me')).id
+  return guest
+}
+
+/** Teilt das Album mit «Gäste» als Bearbeiter, sonst dürfte dieser Benutzer keine Bilder hineinlegen. */
+export async function shareWithGuests(immichAlbumId: string): Promise<void> {
+  await call(IMMICH_API_KEY, 'PUT', `/api/albums/${immichAlbumId}/users`, { albumUsers: [{ userId: await guestUserId(), role: 'editor' }] })
+}
+
+/** Lädt eine Datei hoch. `duplicate`: Diese Datei liegt bei «Gäste» schon, allenfalls im Papierkorb. */
+export async function uploadAsset(file: Buffer, type: string, filename: string, date: Date): Promise<{ id: string; duplicate: boolean }> {
+  const form = new FormData()
+  form.set('fileCreatedAt', date.toISOString())
+  form.set('fileModifiedAt', date.toISOString())
+  form.set('filename', filename)
+  form.set('assetData', new Blob([new Uint8Array(file)], { type }), filename)
+  const r = await call<{ id: string; status: string }>(UPLOAD_KEY, 'POST', '/api/assets', form)
+  return { id: r.id, duplicate: r.status === 'duplicate' }
+}
+
+export async function addToAlbum(immichAlbumId: string, assetId: string): Promise<void> {
+  const [r] = await call<{ success: boolean; error?: string }[]>(UPLOAD_KEY, 'PUT', `/api/albums/${immichAlbumId}/assets`, { ids: [assetId] })
+  if (!r?.success && r?.error !== 'duplicate') throw new ImmichApiError(403, `PUT /api/albums/…/assets (${r?.error})`)
+}
+
+/** Legt einen Beitrag in den Papierkorb von «Gäste»; Immich leert ihn nach seiner Frist. */
+export async function trashAsset(assetId: string): Promise<void> {
+  try {
+    await call(UPLOAD_KEY, 'DELETE', '/api/assets', { ids: [assetId], force: false })
+  } catch (err) {
+    // 400 heisst bei Immich auch «gibt es nicht»: dann ist nichts mehr zu löschen
+    if (!(err instanceof ImmichApiError && err.status === 400)) throw err
+  }
+}
+
+export async function restoreAsset(assetId: string): Promise<void> {
+  await call(UPLOAD_KEY, 'POST', '/api/trash/restore/assets', { ids: [assetId] })
+}
+
 export { IMMICH_URL, IMMICH_API_KEY }

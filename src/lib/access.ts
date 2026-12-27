@@ -7,10 +7,11 @@ import { getUser } from './users'
 // Die eine Stelle, die entscheidet, wer welches Bild sieht. Jede Abfrage, die
 // Bilder, Zahlen oder Titelbilder an Besucher gibt, geht über assetSql().
 
-/** `all` = sieht alles (Admin); sonst zählen die Gruppen. */
+/** `all` = sieht alles (Admin); sonst zählen die Gruppen und die eigenen Beiträge (`userId`). */
 export interface Viewer {
   all: boolean
   groups: number[]
+  userId: number | null
 }
 
 export interface Group {
@@ -27,14 +28,16 @@ export function publicGroupId(): number {
   return row.id
 }
 
-/** Rechte einer Adresse: «Öffentlich» und alle Gruppen, in denen sie steht. */
+/** Rechte einer Adresse: «Öffentlich», alle Gruppen, in denen sie steht, und die eigenen Beiträge. */
 export function viewerFor(email: string | null): Viewer {
   const groups = [publicGroupId()]
+  let userId: number | null = null
   if (email) {
     const rows = getDb().prepare('SELECT group_id FROM group_members WHERE email = ?').all(email) as { group_id: number }[]
     groups.push(...rows.map((r) => r.group_id))
+    userId = (getDb().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined)?.id ?? null
   }
-  return { all: false, groups }
+  return { all: false, groups, userId }
 }
 
 /** Gruppe, als die der Admin die Website gerade ansieht, sonst null. */
@@ -48,7 +51,7 @@ export async function viewAs(): Promise<Group | null> {
 export async function getViewer(): Promise<Viewer> {
   if (await getAdminFromRequest()) {
     const as = await viewAs()
-    return as ? { all: false, groups: [publicGroupId(), as.id] } : { all: true, groups: [] }
+    return as ? { all: false, groups: [publicGroupId(), as.id], userId: null } : { all: true, groups: [], userId: null }
   }
   return viewerFor((await getUser())?.email || null)
 }
@@ -64,7 +67,8 @@ function idList(viewer: Viewer): string {
 export function assetSql(viewer: Viewer, asset: string, album: string): string {
   if (viewer.all) return '1'
   const ids = idList(viewer)
-  return `(CASE WHEN EXISTS (SELECT 1 FROM asset_access acc WHERE acc.asset_id = ${asset})
+  const own = Number.isInteger(viewer.userId) ? `EXISTS (SELECT 1 FROM contributions con WHERE con.asset_id = ${asset} AND con.user_id = ${viewer.userId}) OR ` : ''
+  return `(${own}CASE WHEN EXISTS (SELECT 1 FROM asset_access acc WHERE acc.asset_id = ${asset})
     THEN EXISTS (SELECT 1 FROM asset_groups asg WHERE asg.asset_id = ${asset} AND asg.group_id IN (${ids}))
     ELSE EXISTS (SELECT 1 FROM album_groups alg WHERE alg.album_id = ${album} AND alg.group_id IN (${ids})) END)`
 }
@@ -110,6 +114,23 @@ export function canSeeAsset(viewer: Viewer, assetId: string, albumId?: number): 
        AND ${assetSql(viewer, 'aa.asset_id', 'aa.album_id')} LIMIT 1`
     )
     .get(assetId, albumId ?? null, albumId ?? null)
+}
+
+/**
+ * Darf der Betrachter die Datei herunterladen? Eigene Beiträge immer, sonst nur
+ * Bilder, die er über eine Gruppe mit Download sieht.
+ */
+export function downloadable(viewer: Viewer, assetIds: string[]): Set<string> {
+  if (viewer.all) return new Set(assetIds)
+  const db = getDb()
+  const allowed = new Set((db.prepare('SELECT id FROM groups WHERE can_download = 1 AND is_public = 0').all() as { id: number }[]).map((g) => g.id))
+  const narrowed = { ...viewer, groups: viewer.groups.filter((g) => allowed.has(g)) }
+  if (narrowed.groups.length === 0 && narrowed.userId === null) return new Set()
+  const ok = db.prepare(
+    `SELECT 1 FROM album_assets aa JOIN albums a ON a.id = aa.album_id
+     WHERE aa.asset_id = ? AND a.is_visible = 1 AND a.gone_at IS NULL AND ${assetSql(narrowed, 'aa.asset_id', 'aa.album_id')} LIMIT 1`
+  )
+  return new Set(assetIds.filter((id) => ok.get(id)))
 }
 
 // ── Signierte Bildlinks für Mails ──

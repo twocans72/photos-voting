@@ -33,6 +33,17 @@ export default function PrivacyPage() {
             <p>Deine Stimmen fliessen anonym in die «Wand aller» ein. Deine Favoriten, deine Gruppen und deine E-Mail-Adresse sieht ausser dem Betreiber niemand.</p>
             <p>Der Betreiber kann deine Adresse schon vor deiner ersten Anmeldung in eine Gruppe eintragen, damit du nach dem Anmelden gleich die richtigen Alben siehst. An jedem Foto steht der Name der Person, die es gemacht hat.</p>
 
+            <h2>Eigene Fotos hochladen</h2>
+            <p>
+              In manchen Alben können Mitglieder einer Gruppe Fotos beitragen. Du legst bei jedem Foto fest, wer es sieht, und kannst das später ändern oder das Foto löschen. Der Betreiber sieht alle
+              Fotos, auch die mit «Nur ich». An deinen Fotos steht der Name, den du angibst.
+            </p>
+            <p>
+              Gespeichert wird die Originaldatei mit allem, was die Kamera hineingeschrieben hat, oft auch dem Aufnahmeort. Die Seite zeigt den Ort nie an. Hat eine Gruppe das Recht zum
+              Herunterladen, bekommen ihre Mitglieder die Fotos, die für sie freigegeben sind, in voller Grösse, aber ohne Ort und Kameradaten. Gelöschte Fotos verschwinden sofort von der Seite und
+              liegen danach noch einige Zeit im Papierkorb des Servers.
+            </p>
+
             <h2>E-Mails</h2>
             <p>
               Du bekommst Anmelde-Links und, wenn eingeschaltet, höchstens eine Sammelmail pro Tag über neue Bilder und Alben. Jede Benachrichtigung enthält einen Link zum Abbestellen. Die
@@ -43,7 +54,7 @@ export default function PrivacyPage() {
             <p>Läuft in einem Album eine Verlosung, nimmt teil, wer angemeldet mindestens ein Bild dieses Albums bewertet. Die Gewinnerin oder der Gewinner wird per E-Mail kontaktiert.</p>
 
             <h2>Löschen</h2>
-            <p>Im Konto kannst du dein Konto jederzeit löschen. Damit verschwinden deine E-Mail-Adresse, deine Stimmen, deine Favoriten und deine Gruppenzugehörigkeit. Stimmen ohne Konto hängen nur am Cookie deines Geräts.</p>
+            <p>Im Konto kannst du dein Konto jederzeit löschen. Damit verschwinden deine E-Mail-Adresse, deine Stimmen, deine Favoriten und deine Gruppenzugehörigkeit. Bei hochgeladenen Fotos wählst du, ob sie mitgelöscht werden; Fotos, die nur du siehst, werden immer gelöscht. Stimmen ohne Konto hängen nur am Cookie deines Geräts.</p>
 
             <h2>Speicherort</h2>
             <p>Die Daten liegen auf einem privaten Server des Betreibers und werden nicht an Dritte weitergegeben.</p>
@@ -71,6 +82,16 @@ export default function PrivacyPage() {
             <p>Your votes feed anonymously into &quot;Everyone&apos;s wall&quot;. Nobody but the operator can see your favourites, your groups or your email address.</p>
             <p>The operator may add your address to a group before you first sign in, so that you see the right albums straight away. Every photo shows the name of the person who took it.</p>
 
+            <h2>Uploading your own photos</h2>
+            <p>
+              In some albums, members of a group can add photos. You decide who can see each photo, and you can change that later or delete the photo. The operator can see all photos, including those
+              set to &quot;Only me&quot;. Your photos show the name you enter.
+            </p>
+            <p>
+              The original file is stored with everything the camera wrote into it, often including the location. The site never shows the location. If a group is allowed to download, its members get
+              the photos shared with them in full size, but without location and camera data. Deleted photos disappear from the site immediately and stay in the server&apos;s bin for some time.
+            </p>
+
             <h2>Emails</h2>
             <p>
               You receive sign-in links and, if switched on, at most one digest per day about new photos and albums. Every notification contains an unsubscribe link. Emails are sent through an
@@ -81,7 +102,7 @@ export default function PrivacyPage() {
             <p>If an album runs a prize draw, anyone who is signed in and rates at least one photo of that album takes part. The winner is contacted by email.</p>
 
             <h2>Deletion</h2>
-            <p>You can delete your account at any time on the account page. This removes your email address, your votes, your favourites and your group memberships. Votes without an account are tied only to your device&apos;s cookie.</p>
+            <p>You can delete your account at any time on the account page. This removes your email address, your votes, your favourites and your group memberships. For photos you uploaded, you choose whether they are deleted too; photos only you can see are always deleted. Votes without an account are tied only to your device&apos;s cookie.</p>
 
             <h2>Where the data lives</h2>
             <p>The data is stored on a private server run by the operator and is not shared with third parties.</p>

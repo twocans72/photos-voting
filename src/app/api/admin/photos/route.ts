@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminFromRequest } from '@/lib/auth'
+import { removeContribution } from '@/lib/contributions'
 import { getDb } from '@/lib/db'
 import { validGroupIds } from '@/lib/groups'
 
@@ -42,5 +43,21 @@ export async function POST(request: NextRequest) {
       for (const id of ids) name ? set.run(id, name) : unset.run(id)
     }
   })()
+  return NextResponse.json({ ok: true })
+}
+
+/** Löscht Beiträge. Eigene Bilder des Betreibers fasst die Website nie an. */
+export async function DELETE(request: NextRequest) {
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const ids: unknown = (await request.json().catch(() => ({}))).assetIds
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000) return NextResponse.json({ error: 'Keine Bilder gewählt' }, { status: 400 })
+  const known = getDb().prepare('SELECT 1 FROM contributions WHERE asset_id = ?')
+  if (!ids.every((id) => typeof id === 'string' && known.get(id))) return NextResponse.json({ error: 'Löschen lassen sich hier nur Beiträge' }, { status: 400 })
+  try {
+    for (const id of ids) await removeContribution(id)
+  } catch (err) {
+    console.error('[admin] Beitrag konnte nicht gelöscht werden:', err)
+    return NextResponse.json({ error: 'Immich hat nicht alle Bilder gelöscht' }, { status: 502 })
+  }
   return NextResponse.json({ ok: true })
 }

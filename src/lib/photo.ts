@@ -5,6 +5,8 @@ export interface Photo {
   date: string
   name: string
   by: string // von wem das Foto ist
+  dl: boolean // darf heruntergeladen werden
+  own: boolean // selbst hochgeladen
   exif: {
     camera: string | null
     lens: string | null
@@ -24,6 +26,21 @@ export const EMOJI = ['', '🤷', '👍', '🤜🤛', '😍']
 
 export function imgUrl(id: string, size: 'thumbnail' | 'preview' = 'thumbnail'): string {
   return `/api/proxy/thumbnail/${id}?size=${size}`
+}
+
+/**
+ * onError für Bilder: Ein frisch hochgeladenes Foto hat in Immich noch keine
+ * Vorschau, darum ein paarmal später nochmals versuchen.
+ */
+export function retryImage(e: { currentTarget: HTMLImageElement }) {
+  const img = e.currentTarget
+  const n = Number(img.dataset.tries || 0) + 1
+  if (n > 8) return
+  img.dataset.tries = String(n)
+  const src = img.src.replace(/&r=\d+$/, '')
+  setTimeout(() => {
+    if (img.isConnected && img.src.replace(/&r=\d+$/, '') === src) img.src = `${src}&r=${n}`
+  }, 1000 * n)
 }
 
 export function exifLine(p: Photo): string {
