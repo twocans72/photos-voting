@@ -8,7 +8,7 @@ import { validGroupIds } from '@/lib/groups'
 
 /** «Ansehen als»: Der Admin sieht die Website wie ein Mitglied dieser Gruppe; null = wieder alles. */
 export async function POST(request: NextRequest) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { groupId } = await request.json().catch(() => ({}))
   if (groupId !== null && !validGroupIds([groupId])) return NextResponse.json({ error: 'Unbekannte Gruppe' }, { status: 400 })
   const response = NextResponse.json({ ok: true })

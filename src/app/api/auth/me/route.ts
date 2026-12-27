@@ -8,8 +8,8 @@ import { viewAs } from '@/lib/access'
 import { listGroups } from '@/lib/groups'
 
 export async function GET() {
-  const user = getUser()
+  const user = await getUser()
   // Nur für den Admin: Auswahl für «Ansehen als»
-  const admin = getAdminFromRequest() ? { viewAs: viewAs()?.id ?? null, groups: listGroups().map((g) => ({ id: g.id, name: g.name })) } : undefined
+  const admin = (await getAdminFromRequest()) ? { viewAs: (await viewAs())?.id ?? null, groups: listGroups().map((g) => ({ id: g.id, name: g.name })) } : undefined
   return NextResponse.json({ admin, user: user ? { email: user.email, lang: user.lang, notify: !!user.notify } : null })
 }

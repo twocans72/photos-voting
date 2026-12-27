@@ -10,13 +10,14 @@ import { canSeeAsset, findAlbum, getViewer, visibleAssets } from '@/lib/access'
 import type { Album } from '@/types'
 
 /** Album-Kopf, eigene Stimmen und Favoriten sowie die Verteilung aller Stimmen. */
-export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  const viewer = getViewer()
+export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  const viewer = await getViewer()
   const album = findAlbum<Album>(viewer, params.id)
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const db = getDb()
-  const user = getUser()
-  const visitor = getVisitor()
+  const user = await getUser()
+  const visitor = await getVisitor()
   const visible = visibleAssets(viewer, album.id)
 
   const all: Record<string, [number, number, number, number]> = {}
@@ -69,8 +70,9 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
 }
 
 /** Stimme setzen (1–4) oder mit 0 zurücknehmen. Ohne Konto zählt ein Cookie pro Gerät. */
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
-  const viewer = getViewer()
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  const viewer = await getViewer()
   const album = findAlbum<Album>(viewer, params.id)
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!getVotingStatus(album).isOpen) return NextResponse.json({ error: 'closed' }, { status: 403 })
@@ -90,8 +92,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const burst = (db.prepare('SELECT COUNT(*) AS c FROM ratings WHERE ip_hash = ? AND updated_at > ?').get(ip, now - 60 * 1000) as { c: number }).c
   if (burst > 150) return NextResponse.json({ error: 'too_fast' }, { status: 429 })
 
-  const user = getUser()
-  let visitor = getVisitor()
+  const user = await getUser()
+  let visitor = await getVisitor()
   let newVisitor = false
 
   if (user) {

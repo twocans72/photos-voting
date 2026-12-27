@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
 
   const user = findOrCreateUser(row.email, row.lang === 'en' ? 'en' : 'de')
   db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(now, user.id)
-  adoptVisitorRatings(user.id, getVisitor())
+  adoptVisitorRatings(user.id, await getVisitor())
 
   const response = NextResponse.json({ ok: true, next: row.next || '/', lang: user.lang })
   response.cookies.set(COOKIE_NAMES.session, createSession(user.id), cookieOptions(180))

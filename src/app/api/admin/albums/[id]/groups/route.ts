@@ -6,15 +6,17 @@ import { getAdminFromRequest } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { listGroups, validGroupIds } from '@/lib/groups'
 
-export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const chosen = getDb().prepare('SELECT group_id FROM album_groups WHERE album_id = ?').all(params.id) as { group_id: number }[]
   return NextResponse.json({ groups: listGroups().map(({ id, name, is_public }) => ({ id, name, is_public })), chosen: chosen.map((c) => c.group_id) })
 }
 
 /** Setzt die Gruppen des Albums. Ohne Gruppe sieht es nur der Admin. */
-export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const db = getDb()
   const album = db.prepare('SELECT id FROM albums WHERE id = ?').get(params.id) as { id: number } | undefined
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })

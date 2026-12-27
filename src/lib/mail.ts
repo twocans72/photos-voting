@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer'
+import nodemailer, { type Transporter } from 'nodemailer'
 import { signedPreviewPath } from './access'
 import { baseUrl } from './users'
 
@@ -8,8 +8,8 @@ export function mailConfigured(): boolean {
   return !!process.env.SMTP_HOST
 }
 
-let transport: nodemailer.Transporter | null = null
-function getTransport(): nodemailer.Transporter {
+let transport: Transporter | null = null
+function getTransport(): Transporter {
   if (!transport) {
     const port = parseInt(process.env.SMTP_PORT || '587', 10)
     transport = nodemailer.createTransport({
@@ -42,7 +42,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   }
   const from = process.env.SMTP_FROM || process.env.SMTP_USER || 'noreply@localhost'
   try {
-    await getTransport().sendMail({ from: `Peduzzi Photos <${from}>`, ...mail })
+    await getTransport().sendMail({ from: from.includes('<') ? from : `Peduzzi Photos <${from}>`, ...mail })
     return true
   } catch (err) {
     console.error('[mail] Versand fehlgeschlagen:', err)

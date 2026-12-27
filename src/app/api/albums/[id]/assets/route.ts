@@ -7,8 +7,9 @@ import { creditsFor } from '@/lib/credits'
 import { getAlbum, getAlbumAssets, ImmichApiError, ImmichAsset } from '@/lib/immich'
 import { recordAssets } from '@/lib/sync'
 
-export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  const viewer = getViewer()
+export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  const viewer = await getViewer()
   const album = findAlbum<{ id: number; immich_id: string }>(viewer, params.id)
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   let assets: ImmichAsset[]

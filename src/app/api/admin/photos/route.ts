@@ -12,7 +12,7 @@ import { validGroupIds } from '@/lib/groups'
  * `credit`: Name, von wem das Foto ist; null oder leer = Standardname.
  */
 export async function POST(request: NextRequest) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await request.json().catch(() => ({}))
   const ids: unknown = body.assetIds
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 20000 || !ids.every((i) => typeof i === 'string')) return NextResponse.json({ error: 'Keine Bilder gewählt' }, { status: 400 })

@@ -6,7 +6,7 @@ import { getAdminFromRequest } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 
 export async function POST(request: NextRequest) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { order } = await request.json()
   const db = getDb()
   const update = db.prepare('UPDATE albums SET sort_order = ? WHERE id = ?')

@@ -34,8 +34,8 @@ export function validateAdminSession(token: string): boolean {
   return !!session
 }
 
-export function getAdminFromRequest(): boolean {
-  const cookieStore = cookies()
+export async function getAdminFromRequest(): Promise<boolean> {
+  const cookieStore = await cookies()
   const token = cookieStore.get('admin_token')?.value
   if (!token) return false
   return validateAdminSession(token)
