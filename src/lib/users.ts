@@ -39,8 +39,8 @@ export function cookieOptions(maxAgeDays: number) {
 }
 
 /** Eingeloggter User aus dem Session-Cookie, sonst null. */
-export function getUser(): User | null {
-  const token = cookies().get(SESSION_COOKIE)?.value
+export async function getUser(): Promise<User | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value
   if (!token) return null
   const row = getDb()
     .prepare(
@@ -66,13 +66,13 @@ export function createSession(userId: number): string {
   return token
 }
 
-export function destroySession(): void {
-  const token = cookies().get(SESSION_COOKIE)?.value
+export async function destroySession(): Promise<void> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value
   if (token) getDb().prepare('DELETE FROM user_sessions WHERE token_hash = ?').run(sha256(token))
 }
 
-export function getVisitor(): string | null {
-  const v = cookies().get(VISITOR_COOKIE)?.value
+export async function getVisitor(): Promise<string | null> {
+  const v = (await cookies()).get(VISITOR_COOKIE)?.value
   return v && /^[a-f0-9]{32}$/.test(v) ? v : null
 }
 

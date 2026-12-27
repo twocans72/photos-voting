@@ -38,19 +38,19 @@ export function viewerFor(email: string | null): Viewer {
 }
 
 /** Gruppe, als die der Admin die Website gerade ansieht, sonst null. */
-export function viewAs(): Group | null {
-  const id = Number(cookies().get(VIEW_AS_COOKIE)?.value)
+export async function viewAs(): Promise<Group | null> {
+  const id = Number((await cookies()).get(VIEW_AS_COOKIE)?.value)
   if (!Number.isInteger(id) || id <= 0) return null
   return (getDb().prepare('SELECT id, name, is_public FROM groups WHERE id = ?').get(id) as Group | undefined) || null
 }
 
 /** Wer die aktuelle Anfrage stellt. Der Admin sieht alles, ausser er schaut als Gruppe. */
-export function getViewer(): Viewer {
-  if (getAdminFromRequest()) {
-    const as = viewAs()
+export async function getViewer(): Promise<Viewer> {
+  if (await getAdminFromRequest()) {
+    const as = await viewAs()
     return as ? { all: false, groups: [publicGroupId(), as.id] } : { all: true, groups: [] }
   }
-  return viewerFor(getUser()?.email || null)
+  return viewerFor((await getUser())?.email || null)
 }
 
 function idList(viewer: Viewer): string {

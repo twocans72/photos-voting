@@ -4,7 +4,7 @@ Stand: 27.12.2026 (Gruppen und Rechte pro Bild).
 
 ## Aufbau
 
-- Next.js 14 (App Router), SQLite über `better-sqlite3`, Bilder aus Immich über einen Proxy (`/api/proxy/...`).
+- Next.js 16 (App Router), SQLite über `better-sqlite3`, Bilder aus Immich über einen Proxy (`/api/proxy/...`).
 - Die Auswahl der Alben läuft weiterhin über Immich und den Admin (`/admin`): sichtbar schalten, Reihenfolge, Verlosung.
 
 ## Albumnamen und Texte
@@ -79,8 +79,8 @@ Jedes Konto bekommt nur, was es sehen darf; wer nichts Neues sieht, bekommt kein
 
   ```powershell
   npm install --ignore-scripts
-  npm install better-sqlite3@13 @types/nodemailer --no-save
+  npm install better-sqlite3@13 --no-save
   ```
 
-  Danach `git checkout package-lock.json`. Im Container (Node 20) wird Version 9 normal gebaut.
+  Danach `git checkout package-lock.json`. Im Container (Node 22) wird Version 9 normal gebaut.
 - `.env.development.local` (nicht eingecheckt) überschreibt für die Entwicklung `IMMICH_URL` (Tailscale-Adresse der NAS), `DATABASE_PATH=./data/dev.db`, `NEXTAUTH_URL=http://localhost:3000` und leert `SMTP_HOST`, damit Anmelde-Links im Log statt im Postfach landen.

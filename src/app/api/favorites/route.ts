@@ -8,14 +8,14 @@ import { assetSql, canSeeAsset, getViewer } from '@/lib/access'
 
 /** Alle Favoriten des Kontos, über alle Alben und Bilder, die es (noch) sehen darf. */
 export async function GET() {
-  const user = getUser()
+  const user = await getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   const rows = getDb()
     .prepare(
       `SELECT f.asset_id, f.album_id, COALESCE(NULLIF(a.title_de, ''), a.title) AS album_title, NULLIF(a.title_en, '') AS album_title_en, r.value
        FROM favorites f JOIN albums a ON a.id = f.album_id
        LEFT JOIN ratings r ON r.asset_id = f.asset_id AND r.user_id = f.user_id
-       WHERE f.user_id = ? AND a.is_visible = 1 AND a.gone_at IS NULL AND ${assetSql(getViewer(), 'f.asset_id', 'f.album_id')}
+       WHERE f.user_id = ? AND a.is_visible = 1 AND a.gone_at IS NULL AND ${assetSql(await getViewer(), 'f.asset_id', 'f.album_id')}
        ORDER BY a.sort_order ASC, f.created_at DESC`
     )
     .all(user.id)
@@ -24,7 +24,7 @@ export async function GET() {
 
 /** Favorit setzen oder entfernen. Ein Herz auf einem unbewerteten Bild setzt «Sackstark». */
 export async function POST(request: NextRequest) {
-  const user = getUser()
+  const user = await getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   const body = await request.json().catch(() => ({}))
   const assetId = String(body.assetId || '')
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   const on = !!body.on
   const db = getDb()
   // Entfernen geht immer, setzen nur bei Bildern, die das Konto sieht
-  if (on && (!Number.isInteger(albumId) || !canSeeAsset(getViewer(), assetId, albumId))) {
+  if (on && (!Number.isInteger(albumId) || !canSeeAsset(await getViewer(), assetId, albumId))) {
     return NextResponse.json({ error: 'unknown_asset' }, { status: 400 })
   }
   const now = Date.now()

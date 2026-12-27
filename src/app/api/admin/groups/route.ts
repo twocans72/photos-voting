@@ -8,12 +8,12 @@ import { listGroups, members } from '@/lib/groups'
 import { defaultPhotographer } from '@/lib/settings'
 
 export async function GET() {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   return NextResponse.json({ groups: listGroups().map((g) => ({ ...g, members: members(g.id) })), photographer: defaultPhotographer() })
 }
 
 export async function POST(request: NextRequest) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await request.json().catch(() => ({}))
   const name = String(body.name || '').trim().slice(0, 60)
   if (!name) return NextResponse.json({ error: 'Name fehlt' }, { status: 400 })

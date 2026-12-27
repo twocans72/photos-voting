@@ -11,8 +11,9 @@ function editable(id: string): { id: number } | undefined {
 }
 
 /** Umbenennen (`name`) oder Einladungslink neu erzeugen/sperren (`invite`: 'new' | 'off'). */
-export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const group = editable(params.id)
   if (!group) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const body = await request.json().catch(() => ({}))
@@ -30,8 +31,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 }
 
 /** Löscht die Gruppe. Bilder, die nur für sie frei waren, sieht danach nur noch der Admin. */
-export async function DELETE(_request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function DELETE(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const group = editable(params.id)
   if (!group) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   getDb().prepare('DELETE FROM groups WHERE id = ?').run(group.id)

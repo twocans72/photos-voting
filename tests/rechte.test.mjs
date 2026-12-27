@@ -1,6 +1,8 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import http from 'node:http'
+import path from 'node:path'
 import { Client, startApp, uuid } from './helpers.mjs'
 
 // Svalbard: das Beispiel aus dem Plan. Titelbild ist das Bild, das am wenigsten Leute sehen dürfen.
@@ -85,6 +87,23 @@ test('nicht sichtbare Alben, kaputte IDs und das Original gibt es nicht', async 
   for (const p of ['/api/proxy/thumbnail/..%2F..%2Falbums', '/api/proxy/thumbnail/x', `/api/proxy/original/${GLACIER}`]) assert.equal((await admin.req(p)).status, 404)
   const r = await anon.req(`/api/proxy/thumbnail/${GLACIER}`)
   assert.match(r.headers.get('cache-control'), /private/)
+})
+
+// Die Prüfung ist asynchron: Ein vergessenes await liesse jeden herein, darum jede Route und jede Methode.
+test('ohne Anmeldung ist jede Admin-Schnittstelle zu', async () => {
+  const root = path.resolve(import.meta.dirname, '../src/app/api/admin')
+  const open = { '/login': ['POST'], '/logout': ['POST'] }
+  let checked = 0
+  for (const file of fs.readdirSync(root, { recursive: true }).filter((f) => f.endsWith('route.ts'))) {
+    const route = '/' + path.dirname(file).split(path.sep).join('/')
+    const methods = [...fs.readFileSync(path.join(root, file), 'utf8').matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => m[1])
+    for (const method of methods.filter((m) => !open[route]?.includes(m))) {
+      const url = '/api/admin' + route.replace(/\[\w+\]/g, '1')
+      for (const c of [anon, traveller]) assert.equal((await c.req(url, method, method === 'GET' ? undefined : {})).status, 401, `${method} ${url}`)
+      checked++
+    }
+  }
+  assert.ok(checked >= 15, `nur ${checked} geprüft`)
 })
 
 test('der Bildoptimierer von Next holt keine fremden Adressen', async () => {

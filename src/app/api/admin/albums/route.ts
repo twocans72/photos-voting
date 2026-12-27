@@ -7,7 +7,7 @@ import { getDb } from '@/lib/db'
 import { extendLotteries } from '@/lib/lottery'
 
 export async function GET() {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   extendLotteries()
   const db = getDb()
   const albums = db

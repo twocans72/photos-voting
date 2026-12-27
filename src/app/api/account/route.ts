@@ -6,7 +6,7 @@ import { getDb } from '@/lib/db'
 import { COOKIE_NAMES, getUser } from '@/lib/users'
 
 export async function PATCH(request: NextRequest) {
-  const user = getUser()
+  const user = await getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   const body = await request.json().catch(() => ({}))
   const db = getDb()
@@ -18,7 +18,7 @@ export async function PATCH(request: NextRequest) {
 
 /** Löscht das Konto samt Stimmen, Favoriten, Sitzungen und Gruppenzugehörigkeit. */
 export async function DELETE() {
-  const user = getUser()
+  const user = await getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   const db = getDb()
   db.transaction(() => {

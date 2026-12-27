@@ -7,8 +7,9 @@ import { getDb } from '@/lib/db'
 import { syncAlbumAssets } from '@/lib/sync'
 
 /** Alle Bilder des Albums mit ihren Ausnahmen (`groups`: null = wie Album) und gesetzten Namen. */
-export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const db = getDb()
   const album = db.prepare('SELECT id, immich_id FROM albums WHERE id = ?').get(params.id) as { id: number; immich_id: string } | undefined
   if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })

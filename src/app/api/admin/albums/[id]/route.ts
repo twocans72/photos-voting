@@ -7,8 +7,9 @@ import { getDb } from '@/lib/db'
 import { isDate } from '@/lib/lottery'
 import { syncAlbumAssets } from '@/lib/sync'
 
-export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await request.json()
   const db = getDb()
   const fields: string[] = []
@@ -54,8 +55,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   return NextResponse.json(album)
 }
 
-export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const album = getDb()
     .prepare(
       `SELECT a.*,

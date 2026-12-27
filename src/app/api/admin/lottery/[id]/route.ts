@@ -7,8 +7,9 @@ import { getAdminFromRequest } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { extendLotteries, LOTTERY_MIN, participants, today } from '@/lib/lottery'
 
-export async function POST(_request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function POST(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const db = getDb()
   extendLotteries()
   const album = db.prepare('SELECT * FROM albums WHERE id = ?').get(params.id) as { lottery_enabled: number; lottery_drawn: number; lottery_end: string | null } | undefined
@@ -23,8 +24,9 @@ export async function POST(_request: NextRequest, { params }: { params: { id: st
   return NextResponse.json({ winner })
 }
 
-export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const album = getDb().prepare('SELECT lottery_winner_id FROM albums WHERE id = ?').get(params.id) as { lottery_winner_id: string | null } | undefined
   return NextResponse.json(participants(params.id).map((p) => ({ ...p, is_winner: album?.lottery_winner_id === p.email ? 1 : 0 })))
 }

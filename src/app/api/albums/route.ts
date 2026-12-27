@@ -11,7 +11,7 @@ const FRESH_DAYS = 14
 
 /** Die Alben dieses Betrachters. Titelbild und Zahlen beruhen nur auf Bildern, die er sehen darf. */
 export async function GET() {
-  const viewer = getViewer()
+  const viewer = await getViewer()
   const since = Date.now() - FRESH_DAYS * 24 * 60 * 60 * 1000
   const albums = getDb()
     .prepare(

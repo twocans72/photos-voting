@@ -6,6 +6,6 @@ import { getAdminFromRequest } from '@/lib/auth'
 import { syncAlbums } from '@/lib/sync'
 
 export async function POST() {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   return NextResponse.json({ synced: await syncAlbums() })
 }

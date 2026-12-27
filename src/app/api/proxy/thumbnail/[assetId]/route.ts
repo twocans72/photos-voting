@@ -9,7 +9,8 @@ import { IMMICH_URL, IMMICH_API_KEY } from '@/lib/immich'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Vorschaubild aus Immich, nur für Leute, die es sehen dürfen (oder mit signiertem Link aus einer Mail). */
-export async function GET(request: NextRequest, { params }: { params: { assetId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ assetId: string }> }) {
+  const params = await props.params
   const notFound = () => NextResponse.json({ error: 'Not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } })
   const { assetId } = params
   const query = request.nextUrl.searchParams
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest, { params }: { params: { assetId:
 
   const signed = size === 'preview' && validSignature(assetId, query.get('e'), query.get('s'))
   // Der Admin braucht die Bilder auch, während er die Website als Gruppe ansieht
-  if (!signed && !getAdminFromRequest() && !canSeeAsset(getViewer(), assetId)) return notFound()
+  if (!signed && !(await getAdminFromRequest()) && !canSeeAsset(await getViewer(), assetId)) return notFound()
 
   const res = await fetch(`${IMMICH_URL}/api/assets/${assetId}/thumbnail?size=${size}`, {
     headers: { 'x-api-key': IMMICH_API_KEY },

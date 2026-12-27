@@ -6,8 +6,9 @@ import { getAdminFromRequest } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 
 /** Auswertung pro Bild: Anzahl je Stufe, Schnitt und Favoriten. */
-export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
-  if (!getAdminFromRequest()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params
+  if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const rows = getDb()
     .prepare(
       `SELECT r.asset_id,
