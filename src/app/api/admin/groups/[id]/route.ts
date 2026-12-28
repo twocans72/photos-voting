@@ -10,7 +10,7 @@ function editable(id: string): { id: number } | undefined {
   return getDb().prepare('SELECT id FROM groups WHERE id = ? AND is_public = 0').get(id) as { id: number } | undefined
 }
 
-/** Umbenennen (`name`), Herunterladen erlauben (`can_download`) oder Einladungslink neu erzeugen/sperren (`invite`: 'new' | 'off'). */
+/** Umbenennen (`name`), Herunterladen (`can_download`) oder Personensuche (`can_people`) erlauben oder Einladungslink neu erzeugen/sperren (`invite`: 'new' | 'off'). */
 export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params
   if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -25,6 +25,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     db.prepare('UPDATE groups SET name = ? WHERE id = ?').run(name, group.id)
   }
   if (typeof body.can_download === 'boolean') db.prepare('UPDATE groups SET can_download = ? WHERE id = ?').run(body.can_download ? 1 : 0, group.id)
+  if (typeof body.can_people === 'boolean') db.prepare('UPDATE groups SET can_people = ? WHERE id = ?').run(body.can_people ? 1 : 0, group.id)
   if (body.invite === 'new' || body.invite === 'off') {
     db.prepare('UPDATE groups SET invite_token = ? WHERE id = ?').run(body.invite === 'new' ? randomToken(16) : null, group.id)
   }

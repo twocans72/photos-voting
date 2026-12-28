@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { EMOJI, exifLine, imgUrl, Photo, retryImage, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
 import { Heart, IconClose, IconDownload, IconNext, IconPrev } from './ui'
@@ -16,10 +17,12 @@ interface Props {
   canRate: boolean
   onRate: (id: string, value: number) => void
   onFav: (id: string) => void
+  /** Adresse des Bildes in seinem Album, für Ansichten über mehrere Alben */
+  albumLink?: string
 }
 
 /** Fokus-Modus: ein Bild gross im Vordergrund, die Wand dahinter wird unscharf. */
-export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRate, onRate, onFav }: Props) {
+export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRate, onRate, onFav, albumLink }: Props) {
   const { t } = useLang()
   const photo = photos[index]
   const swipe = useRef<{ x: number; y: number } | null>(null)
@@ -96,7 +99,15 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
           <IconNext />
         </button>
       </div>
-      <div className="caption">{caption}</div>
+      <div className="caption">
+        {caption}
+        {albumLink && (
+          <>
+            {' · '}
+            <Link href={albumLink}>{t.toAlbum}</Link>
+          </>
+        )}
+      </div>
       {photo.dl && (
         <a className="glass fround save" href={`/api/download/${photo.id}`} download aria-label={t.download} title={t.download}>
           <IconDownload />

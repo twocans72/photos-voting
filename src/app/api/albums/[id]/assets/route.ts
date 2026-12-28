@@ -6,6 +6,7 @@ import { downloadable, findAlbum, getViewer, visibleAssets } from '@/lib/access'
 import { ownContributions } from '@/lib/contributions'
 import { creditsFor } from '@/lib/credits'
 import { getAlbum, getAlbumAssets, ImmichApiError, ImmichAsset } from '@/lib/immich'
+import { cameraName } from '@/lib/meta'
 import { recordAssets } from '@/lib/sync'
 
 export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
@@ -55,7 +56,7 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
         dl: dl.has(a.id),
         own: own.has(a.id),
         exif: {
-          camera: [e.make, e.model].filter(Boolean).join(' ') || null,
+          camera: cameraName(e.make, e.model),
           lens: e.lensModel || null,
           focal: e.focalLength || null,
           f: e.fNumber || null,

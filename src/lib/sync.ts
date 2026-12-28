@@ -1,6 +1,7 @@
 import { getDb } from './db'
 import { extendLotteries } from './lottery'
 import { guardGuestAssets } from './contributions'
+import { markChanged, refreshMeta } from './meta'
 import { getAlbums, getAlbumAssets, ImmichAsset } from './immich'
 import { digestMail, DigestItem, mailConfigured, sendMail } from './mail'
 import { assetSql, countSql, coverSql, Viewer, viewerFor } from './access'
@@ -55,6 +56,7 @@ export async function syncAlbums(): Promise<number> {
  */
 export function recordAssets(albumId: number, assets: ImmichAsset[]): number {
   guardGuestAssets(assets)
+  markChanged(assets)
   const assetIds = assets.map((a) => a.id)
   if (assetIds.length === 0) return 0
   const db = getDb()
@@ -196,6 +198,11 @@ export async function runTick(): Promise<{ albums: number; digest: string } | { 
     }
     const albums = await syncAlbums()
     await syncVisibleAssets()
+    try {
+      await refreshMeta()
+    } catch (err) {
+      console.error('[suche] Bilddaten konnten nicht gelesen werden:', err)
+    }
     const digest = await maybeSendDigest()
     return { albums, digest }
   } finally {
