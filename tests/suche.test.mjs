@@ -26,7 +26,7 @@ before(async () => {
   meta.set(BEAR, { tags: [tag('Eisbär'), tag('Natur/Eis'), tag('Anna')], people: [person('Anna'), person('Geheim', true), person('')], exifInfo: { country: 'Svalbard and Jan Mayen', city: 'Longyearbyen' } })
   meta.set(CREW, { tags: [tag('Schiff'), tag('Personen/Bruno')], people: [person('Anna'), person('Bruno')] })
   meta.set(GLACIER, { tags: [tag('Natur/Eis')], localDateTime: '2025-12-31T23:30:00.000Z', fileCreatedAt: '2026-01-01T05:30:00.000Z' })
-  meta.set(ICE, { exifInfo: { make: 'Canon', model: 'Canon EOS R5', country: 'Iceland', city: 'Vík' } })
+  meta.set(ICE, { tags: [tag('googlephotos-3'), tag('googlephotos'), tag('Küste')], exifInfo: { make: 'Canon', model: 'Canon EOS R5', lensModel: 'XCD 35-100E@35', country: 'Iceland', city: 'Vík' } })
   admin = await app.admin()
   await admin.req('/api/admin/sync', 'POST')
   const id = (name) => app.db.prepare('SELECT id FROM albums WHERE title = ?').get(name).id
@@ -68,6 +68,7 @@ test('ein Bild in zwei Alben verrät das nicht erlaubte nicht', async () => {
 test('Werte: Kamera ohne doppelten Hersteller, Ort, Stichwort, Tag am Aufnahmeort; Koordinaten nie', async () => {
   const ice = await one(anon, ICE)
   assert.deepEqual([ice.exif.camera, ice.country, ice.place], ['Canon EOS R5', 'Iceland', 'Vík'])
+  assert.deepEqual([ice.exif.lens, ice.tags], ['XCD 35-100E', ['Küste']], 'Brennweite und Importvermerke fallen weg')
   const glacier = await one(family, GLACIER)
   assert.deepEqual([glacier.day, glacier.tags, glacier.exif.camera], ['2025-12-31', ['Eis'], 'Hasselblad X2D II 100C'])
   assert.doesNotMatch(JSON.stringify(await found(admin)), /78\.2|latitude/)

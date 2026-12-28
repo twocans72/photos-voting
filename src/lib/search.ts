@@ -7,6 +7,12 @@ import type { Found, SearchAlbum } from './searchFilter'
 import { getVotingStatus } from '@/types'
 import type { Album } from '@/types'
 
+// Vermerke aus dem Import, keine Motive: «googlephotos», «googlephotos-3»
+const INTERNAL_TAG = /^googlephotos(-\d+)?$/i
+
+/** Hasselblad hängt die Brennweite an: «XCD 35-100E@35» und «…@100» sind dasselbe Objektiv. */
+const lensName = (lens: string | null) => lens?.replace(/@\d+(\.\d+)?$/, '') || null
+
 interface Row {
   asset_id: string
   album_ids: string
@@ -56,7 +62,7 @@ export function searchable(viewer: Viewer, user: { id: number } | null, visitor:
 
   const photos = rows.map((r): Found => {
     const people = named.has(r.asset_id)
-    const tags = JSON.parse(r.tags) as string[]
+    const tags = (JSON.parse(r.tags) as string[]).filter((t) => !INTERNAL_TAG.test(t))
     return {
       id: r.asset_id,
       w: r.w,
@@ -66,7 +72,7 @@ export function searchable(viewer: Viewer, user: { id: number } | null, visitor:
       by: by(r.asset_id),
       dl: dl.has(r.asset_id),
       own: own.has(r.asset_id),
-      exif: { camera: r.camera, lens: r.lens, focal: r.focal, f: r.f, exp: r.exp, iso: r.iso },
+      exif: { camera: r.camera, lens: lensName(r.lens), focal: r.focal, f: r.f, exp: r.exp, iso: r.iso },
       day: r.day,
       albums: r.album_ids.split(',').map(Number),
       country: r.country,
