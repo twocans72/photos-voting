@@ -117,6 +117,15 @@ function fakeImmich(albums) {
       if (req.url === '/api/albums') {
         return json(albums.map((a) => ({ id: a.id, albumName: a.name, description: '', assetCount: a.assets.length, albumThumbnailAssetId: a.cover })))
       }
+      if (req.url === '/api/search/smart') {
+        if (im.failSmart) return refuse(500)
+        const q = JSON.parse(body)
+        im.smart = q
+        const inside = albums.filter((a) => q.filter.albumIds.any.includes(a.id)).flatMap((a) => a.assets)
+        // Rangfolge nach ID, das kleinste zuerst: Immich liefert immer alle, nie «keine Treffer»
+        const items = [...new Set(inside)].filter((id) => !trashed(id)).sort().map((id, i) => describe(id, i))
+        return json({ assets: { items, nextPage: null } })
+      }
       if (req.url === '/api/search/metadata') {
         const album = albums.find((a) => a.id === JSON.parse(body).albumIds[0])
         const items = album.assets.filter((id) => !trashed(id)).map((id, i) => ({ ...describe(id, i), tags: undefined, people: [] }))

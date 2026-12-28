@@ -26,6 +26,7 @@ export type Category = (typeof CATEGORIES)[number]
 const EVERY: Category[] = ['tag', 'person']
 
 export interface Filters {
+  text: string
   picked: Partial<Record<Category, string[]>>
   from: string
   to: string
@@ -91,7 +92,30 @@ export function search(photos: Found[], filters: Filters, own: Own): Result {
   return { photos: hits, counts }
 }
 
-export const NO_FILTERS: Filters = { picked: {}, from: '', to: '' }
+const FILL = 60
+
+/**
+ * Freitext: zuerst Fotos, bei denen der Text wörtlich in einem Wert steht
+ * (Stichwort, Ort, Reise …), dann die ähnlichsten aus der Bildsuche. `similar`
+ * ist deren Reihenfolge, null, solange oder falls es sie nicht gibt. Sie füllt nur
+ * bis FILL auf, denn auch das unähnlichste Foto hat dort einen Rang.
+ */
+export function byText(photos: Found[], text: string, similar: string[] | null, words: (p: Found) => string[]): Found[] {
+  const needles = text.toLowerCase().split(/\s+/).filter(Boolean)
+  if (needles.length === 0) return photos
+  const rank = new Map((similar || []).map((id, i) => [id, i]))
+  const scored: { p: Found; literal: boolean; rank: number }[] = []
+  for (const p of photos) {
+    const have = words(p).map((w) => w.toLowerCase())
+    // Wortanfang genügt, mitten im Wort nicht: «Eis» meint nicht «Reise»
+    const literal = needles.every((n) => have.some((w) => w.split(/[\s,/()-]+/).some((part) => part.startsWith(n))))
+    if (literal || rank.has(p.id)) scored.push({ p, literal, rank: rank.get(p.id) ?? Infinity })
+  }
+  const max = Math.max(FILL, scored.filter((s) => s.literal).length)
+  return scored.sort((a, b) => Number(b.literal) - Number(a.literal) || (a.rank === b.rank ? 0 : a.rank - b.rank)).slice(0, max).map((s) => s.p)
+}
+
+export const NO_FILTERS: Filters = { text: '', picked: {}, from: '', to: '' }
 
 export function toggle(f: Filters, c: Category, value: string): Filters {
   const cur = f.picked[c] || []
@@ -108,11 +132,12 @@ export function fromQuery(query: string): Filters {
     if (values.length) picked[c] = values
   }
   const day = (k: string) => (DAY.test(q.get(k) || '') ? q.get(k)! : '')
-  return { picked, from: day('from'), to: day('to') }
+  return { text: (q.get('q') || '').trim().slice(0, 200), picked, from: day('from'), to: day('to') }
 }
 
 export function toQuery(f: Filters): string {
   const q = new URLSearchParams()
+  if (f.text) q.set('q', f.text)
   for (const c of CATEGORIES) for (const v of f.picked[c] || []) q.append(c, v)
   if (f.from) q.set('from', f.from)
   if (f.to) q.set('to', f.to)

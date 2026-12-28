@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Client, startApp, uuid } from './helpers.mjs'
 import { JPG } from './bilder.mjs'
-import { fromQuery, NO_FILTERS, search, toggle, toQuery } from '../src/lib/searchFilter.ts'
+import { byText, fromQuery, NO_FILTERS, search, toggle, toQuery } from '../src/lib/searchFilter.ts'
 
 const [BEAR, GLACIER, CREW, BLURRY] = [1, 2, 3, 4].map(uuid)
 const ICE = uuid(11)
@@ -137,6 +137,23 @@ test('neu gelesen wird nur, was fehlt, sich geändert hat oder älter als ein Ta
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM asset_meta WHERE asset_id = ?').get(HIDDEN).n, 0)
 })
 
+test('Freitext liefert nur erlaubte Bilder und fragt nur sichtbare Alben ab', async () => {
+  const text = async (c, body = { query: 'Bär auf Eis' }) => c.req('/api/search', 'POST', body)
+  assert.deepEqual((await text(anon)).data.ids, [BEAR, ICE])
+  assert.deepEqual(app.immich.smart.filter.albumIds.any, [albums[1].id])
+  assert.deepEqual((await text(family)).data.ids, [BEAR, GLACIER, ICE])
+  assert.deepEqual((await text(traveller)).data.ids, [BEAR, GLACIER, CREW, ICE])
+  await text(admin)
+  assert.ok(!app.immich.smart.filter.albumIds.any.includes(albums[2].id))
+  for (const body of [{}, { query: '  ' }, { query: { a: 1 } }]) assert.equal((await text(anon, body)).status, 400)
+  app.immich.failSmart = true
+  assert.equal((await text(anon)).status, 502)
+  app.immich.failSmart = false
+  let last
+  for (let i = 0; i < 31; i++) last = await text(anon)
+  assert.equal(last.status, 429)
+})
+
 // ── Filterlogik ──
 const photo = (id, o) => ({ id, day: '2026-06-01', albums: [1], country: null, place: null, tags: [], people: [], by: 'Renzo', exif: { camera: 'A', lens: null }, ...o })
 const list = [
@@ -178,7 +195,21 @@ test('die Zahl an jedem Wert ist die Trefferzahl nach dem Klick', () => {
 })
 
 test('die Adresse gibt die Filter unverändert wieder, Unsinn fällt weg', () => {
-  const q = '?album=3&tag=Eis+%26+Schnee&tag=B%C3%A4r&from=2026-01-01'
+  const q = '?q=B%C3%A4r+im+Schnee&album=3&tag=Eis+%26+Schnee&tag=B%C3%A4r&from=2026-01-01'
   assert.equal(toQuery(fromQuery(q)), q)
   assert.deepEqual(fromQuery('?from=gestern&foo=1&tag='), NO_FILTERS)
+})
+
+test('Freitext: wörtliche Treffer zuerst, die Bildsuche füllt auf 60 auf', () => {
+  const words = (p) => [...p.tags, p.country || '']
+  const text = (q, similar) => byText(list, q, similar, words).map((p) => p.id).join('')
+  assert.equal(text('', ['c']), 'abc')
+  assert.equal(text('eis', null), 'ab')
+  assert.equal(text('eis', ['c', 'b', 'a']), 'bac')
+  assert.equal(text('eis norw', null), 'a')
+  assert.equal(text('land', null), '', 'mitten im Wort zählt nicht')
+  const many = [...Array(200)].map((_, i) => photo(String(i), { tags: i < 80 ? ['Namibia'] : i < 90 ? ['Elefant'] : [] }))
+  const rank = many.map((p) => p.id).reverse()
+  assert.equal(byText(many, 'Namibia', rank, words).length, 80)
+  assert.equal(byText(many, 'Elefant', rank, words).length, 60)
 })

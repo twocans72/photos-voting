@@ -6,10 +6,10 @@ import { useSession } from '@/lib/SessionContext'
 import { pick } from '@/lib/albumText'
 import { countryName } from '@/lib/countries'
 import { EMOJI, Stats } from '@/lib/photo'
-import { Category, Filters, Found, fromQuery, NO_FILTERS, search, SearchAlbum, toQuery } from '@/lib/searchFilter'
+import { byText, Category, Filters, Found, fromQuery, NO_FILTERS, search, SearchAlbum, toQuery } from '@/lib/searchFilter'
 import { ActiveFilters, FilterPanel } from '@/components/Filters'
 import { Focus } from '@/components/Focus'
-import { IconClose, IconFilter, SiteFooter, SiteHeader } from '@/components/ui'
+import { IconClose, IconFilter, IconSearch, SiteFooter, SiteHeader } from '@/components/ui'
 import { Wall } from '@/components/Wall'
 
 const PAGE = 120 // so viele Kacheln kommen beim Scrollen jeweils dazu
@@ -29,6 +29,8 @@ export default function SearchPage() {
   const [favs, setFavs] = useState<Set<string>>(new Set())
   const [all, setAll] = useState<Stats>({})
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const [draft, setDraft] = useState('')
+  const [similar, setSimilar] = useState<{ key: string; ids: string[] | null } | null>(null) // ids null = Bildsuche fehlgeschlagen
   const [panel, setPanel] = useState(false) // nur am Handy: Filter als Blatt über den Treffern
   const [focusId, setFocusId] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE)
@@ -84,18 +86,6 @@ export default function SearchPage() {
     }
   }, [panel])
 
-  const result = useMemo(() => search(data?.photos || [], filters, { mine, favs }), [data, filters, mine, favs])
-  const shown = useMemo(() => result.photos.slice(0, limit), [result, limit])
-
-  // Weitere Kacheln, sobald das Ende der Liste in die Nähe kommt
-  const end = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!end.current || shown.length >= result.photos.length) return
-    const watch = new IntersectionObserver((e) => e[0].isIntersecting && setLimit((n) => n + PAGE), { rootMargin: '1200px' })
-    watch.observe(end.current)
-    return () => watch.disconnect()
-  }, [shown, result])
-
   const label = useCallback(
     (c: Category, value: string): string => {
       if (c === 'album') {
@@ -109,6 +99,47 @@ export default function SearchPage() {
     },
     [data, lang, t]
   )
+
+  // Freitext fragt die Bildsuche von Immich; bis sie antwortet, stehen die wörtlichen Treffer da
+  const textKey = filters.text ? `${lang}|${user?.email || ''}|${filters.text}` : ''
+  useEffect(() => setDraft(filters.text), [filters.text])
+  useEffect(() => {
+    if (!textKey || !ready) return
+    const stop = new AbortController()
+    fetch('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: filters.text, lang }), signal: stop.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => setSimilar({ key: textKey, ids: d.ids }))
+      .catch(() => !stop.signal.aborted && setSimilar({ key: textKey, ids: null }))
+    return () => stop.abort()
+  }, [textKey, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  const answer = similar?.key === textKey ? similar : null
+  const searching = !!textKey && !answer
+
+  const found = useMemo(
+    () =>
+      byText(data?.photos || [], filters.text, answer?.ids || null, (p) => [
+        ...p.tags,
+        ...p.people,
+        p.by,
+        p.exif.camera || '',
+        p.place || '',
+        p.country || '',
+        p.country ? countryName(p.country, lang) : '',
+        ...p.albums.map((id) => label('album', String(id))),
+      ]),
+    [data, filters.text, answer, lang, label]
+  )
+  const result = useMemo(() => search(found, filters, { mine, favs }), [found, filters, mine, favs])
+  const shown = useMemo(() => result.photos.slice(0, limit), [result, limit])
+
+  // Weitere Kacheln, sobald das Ende der Liste in die Nähe kommt
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!end.current || shown.length >= result.photos.length) return
+    const watch = new IntersectionObserver((e) => e[0].isIntersecting && setLimit((n) => n + PAGE), { rootMargin: '1200px' })
+    watch.observe(end.current)
+    return () => watch.disconnect()
+  }, [shown, result])
 
   const index = focusId ? result.photos.findIndex((p) => p.id === focusId) : -1
   const focused = index >= 0 ? result.photos[index] : null
@@ -190,12 +221,31 @@ export default function SearchPage() {
         <main className="search-main">
           <div className="search-head">
             <h1 className="display">{t.search}</h1>
-            <span role="status">{data ? t.searchHits(result.photos.length) : ''}</span>
+            <span role="status">{!data || searching ? t.loading : t.searchHits(result.photos.length) + (filters.text ? ` · ${t.searchBest}` : '')}</span>
             <button className="pill search-open" onClick={() => setPanel(true)}>
               <IconFilter size={18} />
               {t.filter}
             </button>
           </div>
+          <form
+            className="search-form"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              change({ ...filters, text: draft.trim().slice(0, 200) })
+              ;(document.activeElement as HTMLElement | null)?.blur()
+            }}
+          >
+            <input className="field" type="search" enterKeyHint="search" value={draft} maxLength={200} onChange={(e) => setDraft(e.target.value)} placeholder={t.searchPlaceholder} aria-label={t.search} />
+            <button className="pill pill-solid" aria-label={t.search}>
+              <IconSearch size={18} />
+            </button>
+          </form>
+          {answer && !answer.ids && (
+            <p className="search-note" role="alert">
+              {t.searchTextFailed}
+            </p>
+          )}
           <div className="search-active">
             <ActiveFilters filters={filters} label={label} onChange={change} />
           </div>
@@ -207,7 +257,7 @@ export default function SearchPage() {
                 <div key={i} className="album-card shimmer" />
               ))}
             </div>
-          ) : shown.length === 0 ? (
+          ) : shown.length === 0 && searching ? null : shown.length === 0 ? (
             <p className="search-note">{data.photos.length === 0 ? t.searchEmpty : t.noneMatch}</p>
           ) : (
             // Antippen öffnet hier das Bild, statt es zu bewerten; bewertet wird in der Grossansicht

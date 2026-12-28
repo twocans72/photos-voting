@@ -1,7 +1,8 @@
-import { assetSql, downloadable, peopleVisible, Viewer } from './access'
+import { albumSql, assetSql, canSeeAsset, downloadable, peopleVisible, Viewer } from './access'
 import { ownContributions } from './contributions'
 import { creditsFor } from './credits'
 import { getDb } from './db'
+import { rankByText } from './immich'
 import type { Counts, Stats } from './photo'
 import type { Found, SearchAlbum } from './searchFilter'
 import { getVotingStatus } from '@/types'
@@ -102,4 +103,21 @@ export function searchable(viewer: Viewer, user: { id: number } | null, visitor:
     ? (db.prepare('SELECT asset_id FROM favorites WHERE user_id = ?').all(user.id) as { asset_id: string }[]).map((r) => r.asset_id).filter((id) => visible.has(id))
     : []
   return { photos, albums, mine, favs, all }
+}
+
+/** So viele der ähnlichsten Fotos gelten als Treffer. */
+const TEXT_HITS = 60
+
+/** Freitext: die ähnlichsten Fotos unter denen, die der Betrachter sehen darf, bestes zuerst. */
+export async function textHits(viewer: Viewer, query: string, lang: 'de' | 'en'): Promise<string[]> {
+  const albums = getDb()
+    .prepare(`SELECT a.immich_id FROM albums a WHERE a.is_visible = 1 AND a.gone_at IS NULL AND ${albumSql(viewer, 'a.id')}`)
+    .all() as { immich_id: string }[]
+  if (albums.length === 0) return []
+  const hits: string[] = []
+  for (const id of await rankByText(query, lang, albums.map((a) => a.immich_id))) {
+    if (canSeeAsset(viewer, id)) hits.push(id)
+    if (hits.length === TEXT_HITS) break
+  }
+  return hits
 }
