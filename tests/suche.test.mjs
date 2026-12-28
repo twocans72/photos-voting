@@ -172,9 +172,12 @@ test('Freitext liefert nur erlaubte Bilder und fragt nur erlaubte Alben ab', asy
   app.immich.failSmart = true
   assert.equal((await text(anon)).status, 502)
   app.immich.failSmart = false
-  let last
-  for (let i = 0; i < 31; i++) last = await text(anon)
-  assert.equal(last.status, 429)
+  // Eine erfundene Absenderadresse vor der echten hilft nicht über die Grenze, eine andere echte schon
+  const from = (address) => fetch(`${app.base}/api/search`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': address }, body: '{"query":"Eis"}' }).then((r) => r.status)
+  const seen = []
+  for (let i = 0; i < 31; i++) seen.push(await from(`10.9.8.${i}, 203.0.113.7`))
+  assert.deepEqual([seen[0], seen[29], seen[30]], [200, 200, 429])
+  assert.equal(await from('203.0.113.8'), 200)
 })
 
 // ── Filterlogik ──

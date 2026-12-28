@@ -108,9 +108,13 @@ export function adoptVisitorRatings(userId: number, visitor: string | null): voi
   tx()
 }
 
+/**
+ * Adresse des Besuchers. Der Proxy davor hängt sie hinten an X-Forwarded-For an;
+ * was weiter vorne steht, hat der Besucher selbst geschickt.
+ */
 export function clientIp(headers: Headers): string {
   const fwd = headers.get('x-forwarded-for')
-  return (fwd ? fwd.split(',')[0] : headers.get('x-real-ip') || 'unknown').trim()
+  return (fwd ? fwd.split(',').at(-1)! : headers.get('x-real-ip') || 'unknown').trim()
 }
 
 export function ipHash(headers: Headers): string {
