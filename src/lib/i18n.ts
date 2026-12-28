@@ -167,6 +167,7 @@ const de = {
   searchInAlbum: 'In diesem Album suchen',
   searchPlaceholder: 'Was suchst du? Zum Beispiel: Elefant am Wasser',
   searchBest: 'Die passendsten zuerst',
+  searchHidden: 'nicht online',
   searchTextFailed: 'Die Bildsuche antwortet gerade nicht. Du siehst nur Fotos, bei denen Stichwort, Ort oder Reise passen.',
   searchCategories: {
     album: 'Reise',
@@ -355,6 +356,7 @@ const en: T = {
   searchInAlbum: 'Search this album',
   searchPlaceholder: 'What are you looking for? For example: elephant by the water',
   searchBest: 'Best matches first',
+  searchHidden: 'not online',
   searchTextFailed: 'Image search is not responding right now. You only see photos whose keyword, place or trip matches.',
   searchCategories: {
     album: 'Trip',

@@ -88,9 +88,10 @@ export async function syncAlbumAssets(albumId: number, immichId: string): Promis
   recordAssets(albumId, assets.filter((a) => a.type === 'IMAGE'))
 }
 
-async function syncVisibleAssets(): Promise<void> {
+/** Auch ausgeschaltete Alben: Der Admin sucht über alle, und ihre Bilder sieht sonst niemand. */
+async function syncAllAssets(): Promise<void> {
   const db = getDb()
-  const albums = db.prepare('SELECT id, immich_id FROM albums WHERE is_visible = 1 AND gone_at IS NULL').all() as { id: number; immich_id: string }[]
+  const albums = db.prepare('SELECT id, immich_id FROM albums WHERE gone_at IS NULL').all() as { id: number; immich_id: string }[]
   for (const album of albums) {
     try {
       await syncAlbumAssets(album.id, album.immich_id)
@@ -197,7 +198,7 @@ export async function runTick(): Promise<{ albums: number; digest: string } | { 
       console.error('[lottery] Verlängern fehlgeschlagen:', err)
     }
     const albums = await syncAlbums()
-    await syncVisibleAssets()
+    await syncAllAssets()
     try {
       await refreshMeta()
     } catch (err) {

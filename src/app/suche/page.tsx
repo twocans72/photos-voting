@@ -90,7 +90,7 @@ export default function SearchPage() {
     (c: Category, value: string): string => {
       if (c === 'album') {
         const a = data?.albums.find((x) => String(x.id) === value)
-        return a ? pick(lang, a.title, a.title_en) : '…'
+        return a ? pick(lang, a.title, a.title_en) + (a.hidden ? ` (${t.searchHidden})` : '') : '…'
       }
       if (c === 'country') return countryName(value, lang)
       if (c === 'level') return value === '0' ? t.unrated : `${EMOJI[Number(value)] || ''} ${t.names[Number(value)] || value}`
@@ -101,12 +101,13 @@ export default function SearchPage() {
   )
 
   // Freitext fragt die Bildsuche von Immich; bis sie antwortet, stehen die wörtlichen Treffer da
-  const textKey = filters.text ? `${lang}|${user?.email || ''}|${filters.text}` : ''
+  const inAlbums = (filters.picked.album || []).map(Number)
+  const textKey = filters.text ? `${lang}|${user?.email || ''}|${inAlbums}|${filters.text}` : ''
   useEffect(() => setDraft(filters.text), [filters.text])
   useEffect(() => {
     if (!textKey || !ready) return
     const stop = new AbortController()
-    fetch('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: filters.text, lang }), signal: stop.signal })
+    fetch('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: filters.text, lang, albums: inAlbums }), signal: stop.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => setSimilar({ key: textKey, ids: d.ids }))
       .catch(() => !stop.signal.aborted && setSimilar({ key: textKey, ids: null }))
@@ -125,9 +126,9 @@ export default function SearchPage() {
         p.place || '',
         p.country || '',
         p.country ? countryName(p.country, lang) : '',
-        ...p.albums.map((id) => label('album', String(id))),
+        ...p.albums.map((id) => data?.albums.find((a) => a.id === id)).map((a) => (a ? pick(lang, a.title, a.title_en) : '')),
       ]),
-    [data, filters.text, answer, lang, label]
+    [data, filters.text, answer, lang]
   )
   const result = useMemo(() => search(found, filters, { mine, favs }), [found, filters, mine, favs])
   const shown = useMemo(() => result.photos.slice(0, limit), [result, limit])

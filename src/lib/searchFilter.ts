@@ -18,6 +18,8 @@ export interface SearchAlbum {
   title: string
   title_en: string | null
   open: boolean
+  /** ausgeschaltet; kommt nur beim Admin vor */
+  hidden: boolean
 }
 
 /** Reihenfolge wie auf der Seite; die Schlüssel stehen auch in der Adresse. */

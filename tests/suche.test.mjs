@@ -56,7 +56,30 @@ test('die Suche liefert genau die erlaubten Bilder, jedes einmal', async () => {
   assert.deepEqual(await ids(anon), [BEAR, ICE].sort())
   assert.deepEqual(await ids(family), [BEAR, GLACIER, ICE].sort())
   assert.deepEqual(await ids(traveller), [BEAR, GLACIER, CREW, ICE].sort())
-  assert.deepEqual(await ids(admin), [BEAR, GLACIER, CREW, BLURRY, ICE].sort())
+  assert.deepEqual(await ids(admin), [BEAR, GLACIER, CREW, BLURRY, ICE, HIDDEN].sort())
+})
+
+test('ausgeschaltete Alben sieht nur der Admin, auf keinem Weg sonst jemand', async () => {
+  const hidden = app.db.prepare('SELECT id FROM albums WHERE title = ?').get('privat').id
+  assert.deepEqual((await found(admin)).albums.map((a) => [a.title, a.hidden]), [['Svalbard', false], ['Island', false], ['privat', true]])
+  assert.equal((await admin.req(`/api/albums/${hidden}/assets`)).data[0].id, HIDDEN)
+  assert.equal((await admin.req('/api/albums')).data.length, 2, 'die Startseite zeigt weiterhin nur eingeschaltete')
+
+  // Selbst eine Gruppe am ausgeschalteten Album und am Bild öffnet nichts
+  await admin.req(`/api/admin/albums/${hidden}/groups`, 'PUT', { groupIds: [pub, fam] })
+  await admin.req('/api/admin/photos', 'POST', { assetIds: [HIDDEN], groups: [pub, fam] })
+  await admin.req('/api/admin/view-as', 'POST', { groupId: fam })
+  const asFamily = await ids(admin)
+  await admin.req('/api/admin/view-as', 'POST', { groupId: null })
+  assert.ok(!asFamily.includes(HIDDEN))
+  for (const c of [anon, family]) {
+    assert.doesNotMatch(JSON.stringify(await found(c)), new RegExp(`${HIDDEN}|privat`))
+    assert.ok(!(await c.req('/api/search', 'POST', { query: 'x', albums: [hidden] })).data.ids.includes(HIDDEN))
+    for (const url of [`/api/albums/${hidden}/assets`, `/api/albums/${hidden}/ratings`, `/api/proxy/thumbnail/${HIDDEN}`, `/api/download/${HIDDEN}`]) assert.equal((await c.req(url)).status, 404, url)
+    assert.equal((await c.req(`/api/albums/${hidden}/ratings`, 'POST', { assetId: HIDDEN, value: 3 })).status, 404)
+  }
+  assert.equal((await family.req('/api/favorites', 'POST', { albumId: hidden, assetId: HIDDEN, on: true })).status, 400)
+  assert.equal(app.immich.smart, undefined, 'Immich wird für ein fremdes Album gar nicht gefragt')
 })
 
 test('ein Bild in zwei Alben verrät das nicht erlaubte nicht', async () => {
@@ -133,18 +156,18 @@ test('neu gelesen wird nur, was fehlt, sich geändert hat oder älter als ein Ta
   assert.deepEqual((await one(anon, ICE)).tags, ['Strand'])
   app.db.prepare('UPDATE asset_meta SET read_at = 1 WHERE asset_id = ?').run(BEAR)
   assert.equal(await reads(), 1)
-  // Ein nicht sichtbares Album liest die Suche gar nicht erst
-  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM asset_meta WHERE asset_id = ?').get(HIDDEN).n, 0)
 })
 
-test('Freitext liefert nur erlaubte Bilder und fragt nur sichtbare Alben ab', async () => {
+test('Freitext liefert nur erlaubte Bilder und fragt nur erlaubte Alben ab', async () => {
   const text = async (c, body = { query: 'Bär auf Eis' }) => c.req('/api/search', 'POST', body)
   assert.deepEqual((await text(anon)).data.ids, [BEAR, ICE])
   assert.deepEqual(app.immich.smart.filter.albumIds.any, [albums[1].id])
   assert.deepEqual((await text(family)).data.ids, [BEAR, GLACIER, ICE])
   assert.deepEqual((await text(traveller)).data.ids, [BEAR, GLACIER, CREW, ICE])
   await text(admin)
-  assert.ok(!app.immich.smart.filter.albumIds.any.includes(albums[2].id))
+  assert.deepEqual(app.immich.smart.filter.albumIds.any.toSorted(), albums.map((a) => a.id))
+  assert.deepEqual((await text(admin, { query: 'Eis', albums: [island] })).data.ids, [BEAR, ICE])
+  assert.deepEqual((await text(family, { query: 'Eis', albums: [island] })).data.ids, [BEAR, ICE])
   for (const body of [{}, { query: '  ' }, { query: { a: 1 } }]) assert.equal((await text(anon, body)).status, 400)
   app.immich.failSmart = true
   assert.equal((await text(anon)).status, 502)

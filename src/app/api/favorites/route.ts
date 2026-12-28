@@ -4,18 +4,19 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
 import { getUser, ipHash } from '@/lib/users'
-import { assetSql, canSeeAsset, getViewer } from '@/lib/access'
+import { assetSql, canSeeAsset, getViewer, openSql } from '@/lib/access'
 
 /** Alle Favoriten des Kontos, über alle Alben und Bilder, die es (noch) sehen darf. */
 export async function GET() {
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  const viewer = await getViewer()
   const rows = getDb()
     .prepare(
       `SELECT f.asset_id, f.album_id, COALESCE(NULLIF(a.title_de, ''), a.title) AS album_title, NULLIF(a.title_en, '') AS album_title_en, r.value
        FROM favorites f JOIN albums a ON a.id = f.album_id
        LEFT JOIN ratings r ON r.asset_id = f.asset_id AND r.user_id = f.user_id
-       WHERE f.user_id = ? AND a.is_visible = 1 AND a.gone_at IS NULL AND ${assetSql(await getViewer(), 'f.asset_id', 'f.album_id')}
+       WHERE f.user_id = ? AND ${openSql(viewer)} AND ${assetSql(viewer, 'f.asset_id', 'f.album_id')}
        ORDER BY a.sort_order ASC, f.created_at DESC`
     )
     .all(user.id)
