@@ -94,27 +94,67 @@ export function search(photos: Found[], filters: Filters, own: Own): Result {
   return { photos: hits, counts }
 }
 
-const FILL = 60
+/** Ist das Gesuchte nirgends als Stichwort oder Ort bekannt, bleibt nur ein Vorschlag. */
+const GUESSES = 12
+/** Ab diesem Anteil gefundener Stichwort-Treffer kommt unter den ähnlichen fast nur noch Falsches. */
+const ENOUGH = 0.75
+
+// Füllwörter sagen nichts über das Bild: «Eisbär auf Scholle»
+const FILLER = new Set('am an auf aus bei beim das dem den der des die ein eine einem einen einer für im in mit neben oder über um und unter vom von vor zu zum zur a and at by for from in near of on the to with'.split(' ').map(plain))
+
+/** Kleinbuchstaben ohne Akzente und Umlautpunkte */
+function plain(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/** Grob ohne Endung: Löwe, Löwen und Löwin werden gleich, ebenso Strand und Strände. */
+const stem = (word: string) => word.replace(/^(.{3,}?)(innen|in|ern|er|en|e|n)$/, '$1')
+
+/** Wortanfang genügt («Eis» findet «Eisbär», aber nicht «Reise»). */
+function matches(needle: string, value: string): boolean {
+  return plain(value)
+    .split(/[\s,/()-]+/)
+    .some((part) => part.startsWith(needle) || stem(part) === stem(needle))
+}
 
 /**
- * Freitext: zuerst Fotos, bei denen der Text wörtlich in einem Wert steht
- * (Stichwort, Ort, Reise …), dann die ähnlichsten aus der Bildsuche. `similar`
- * ist deren Reihenfolge, null, solange oder falls es sie nicht gibt. Sie füllt nur
- * bis FILL auf, denn auch das unähnlichste Foto hat dort einen Rang.
+ * Freitext: Fotos, bei denen die gesuchten Wörter in einem Wert stehen (Stichwort,
+ * Ort, Reise …), dazu ähnliche aus der Bildsuche. `similar` ist deren Reihenfolge,
+ * null, solange oder falls es sie nicht gibt.
+ *
+ * Die Bildsuche ordnet nur, auch das unähnlichste Foto hat einen Rang. Wo die
+ * Treffer aufhören, verraten die Fotos mit Stichworten: Dazu kommen nur Fotos ohne
+ * Stichworte, die vor dem ersten unpassenden Foto stehen und bevor die meisten
+ * passenden gefunden sind. Gemessen an echten Fotos, siehe docs/betrieb.md.
+ * `guess` = nichts ist bekannt, die Fotos sind nur Vorschläge.
  */
-export function byText(photos: Found[], text: string, similar: string[] | null, words: (p: Found) => string[]): Found[] {
-  const needles = text.toLowerCase().split(/\s+/).filter(Boolean)
-  if (needles.length === 0) return photos
-  const rank = new Map((similar || []).map((id, i) => [id, i]))
-  const scored: { p: Found; literal: boolean; rank: number }[] = []
-  for (const p of photos) {
-    const have = words(p).map((w) => w.toLowerCase())
-    // Wortanfang genügt, mitten im Wort nicht: «Eis» meint nicht «Reise»
-    const literal = needles.every((n) => have.some((w) => w.split(/[\s,/()-]+/).some((part) => part.startsWith(n))))
-    if (literal || rank.has(p.id)) scored.push({ p, literal, rank: rank.get(p.id) ?? Infinity })
-  }
-  const max = Math.max(FILL, scored.filter((s) => s.literal).length)
-  return scored.sort((a, b) => Number(b.literal) - Number(a.literal) || (a.rank === b.rank ? 0 : a.rank - b.rank)).slice(0, max).map((s) => s.p)
+export function byText(photos: Found[], text: string, similar: string[] | null, words: (p: Found) => string[]): { photos: Found[]; guess: boolean } {
+  const all = plain(text).split(/[\s,]+/).filter(Boolean)
+  if (all.length === 0) return { photos, guess: false }
+  const asked = all.filter((w) => !FILLER.has(w))
+  const byId = new Map(photos.map((p) => [p.id, p]))
+  const ranked = (similar || []).flatMap((id) => byId.get(id) || [])
+  const rank = new Map(ranked.map((p, i) => [p.id, i]))
+  const place = (p: Found) => rank.get(p.id) ?? Infinity
+
+  // Wörter, die nirgends stehen («Scholle»), beeinflussen nur die Reihenfolge
+  const have = new Map(photos.map((p) => [p.id, words(p)]))
+  const has = (p: Found, n: string) => have.get(p.id)!.some((w) => matches(n, w))
+  const known = (asked.length ? asked : all).filter((n) => photos.some((p) => has(p, n)))
+  const sure = known.length ? photos.filter((p) => known.every((n) => has(p, n))) : []
+  if (sure.length === 0) return { photos: ranked.slice(0, GUESSES), guess: ranked.length > 0 }
+  sure.sort((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)))
+
+  const tagged = (p: Found, n: string) => p.tags.some((t) => matches(n, t))
+  const motifs = known.filter((n) => photos.some((p) => tagged(p, n)))
+  if (motifs.length === 0) return { photos: sure, guess: false } // nur Ort, Reise, Kamera …
+  const rest = known.filter((n) => !motifs.includes(n))
+  const wrong = ranked.findIndex((p) => p.tags.length > 0 && !motifs.some((n) => tagged(p, n)))
+  const miss = wrong < 0 ? ranked.length : wrong
+  const end = Math.min(miss, place(sure[Math.ceil(sure.length * ENOUGH) - 1]))
+  // Steht vor dem ersten unpassenden kein passendes, versteht die Bildsuche das Wort nicht
+  const more = place(sure[0]) < miss ? ranked.slice(0, end).filter((p) => p.tags.length === 0 && rest.every((n) => has(p, n))) : []
+  return { photos: Array.from(new Set([...sure, ...more])), guess: false }
 }
 
 export const NO_FILTERS: Filters = { text: '', picked: {}, from: '', to: '' }
