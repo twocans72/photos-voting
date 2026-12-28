@@ -130,7 +130,7 @@ export default function SearchPage() {
       ]),
     [data, filters.text, answer, lang]
   )
-  const result = useMemo(() => search(found, filters, { mine, favs }), [found, filters, mine, favs])
+  const result = useMemo(() => search(found.photos, filters, { mine, favs }), [found, filters, mine, favs])
   const shown = useMemo(() => result.photos.slice(0, limit), [result, limit])
 
   // Weitere Kacheln, sobald das Ende der Liste in die Nähe kommt
@@ -222,7 +222,7 @@ export default function SearchPage() {
         <main className="search-main">
           <div className="search-head">
             <h1 className="display">{t.search}</h1>
-            <span role="status">{!data || searching ? t.loading : t.searchHits(result.photos.length) + (filters.text ? ` · ${t.searchBest}` : '')}</span>
+            <span role="status">{!data || searching ? t.loading : t.searchHits(result.photos.length) + (found.guess ? ` · ${t.searchGuess}` : '')}</span>
             <button className="pill search-open" onClick={() => setPanel(true)}>
               <IconFilter size={18} />
               {t.filter}

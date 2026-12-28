@@ -226,16 +226,28 @@ test('die Adresse gibt die Filter unverändert wieder, Unsinn fällt weg', () =>
   assert.deepEqual(fromQuery('?from=gestern&foo=1&tag='), NO_FILTERS)
 })
 
-test('Freitext: wörtliche Treffer zuerst, die Bildsuche füllt auf 60 auf', () => {
+test('Freitext: nur Passendes, die Stichworte zeigen, wo die ähnlichen Treffer aufhören', () => {
   const words = (p) => [...p.tags, p.country || '']
-  const text = (q, similar) => byText(list, q, similar, words).map((p) => p.id).join('')
+  const of = (photos, q, similar) => byText(photos, q, similar, words)
+  const text = (q, similar, photos = list) => of(photos, q, similar).photos.map((p) => p.id).join('')
   assert.equal(text('', ['c']), 'abc')
   assert.equal(text('eis', null), 'ab')
-  assert.equal(text('eis', ['c', 'b', 'a']), 'bac')
   assert.equal(text('eis norw', null), 'a')
   assert.equal(text('land', null), '', 'mitten im Wort zählt nicht')
-  const many = [...Array(200)].map((_, i) => photo(String(i), { tags: i < 80 ? ['Namibia'] : i < 90 ? ['Elefant'] : [] }))
-  const rank = many.map((p) => p.id).reverse()
-  assert.equal(byText(many, 'Namibia', rank, words).length, 80)
-  assert.equal(byText(many, 'Elefant', rank, words).length, 60)
+
+  // l, m, n, o: Löwen; u–x ohne Stichworte; e, f, g: andere Tiere
+  const zoo = [photo('l', { tags: ['Löwe'] }), photo('m', { tags: ['Lo\u0308win'], country: 'Namibia' }), photo('n', { tags: ['Löwen', 'Wasserstelle'] }), photo('o', { tags: ['Löwe'] })]
+  for (const id of 'uvwx') zoo.push(photo(id))
+  for (const id of 'efg') zoo.push(photo(id, { tags: ['Elefant'], country: 'Namibia' }))
+  for (const q of ['Löwe', 'löwen', 'Löwin', 'Der Löwe auf dem Felsen']) assert.equal(text(q, [...'ulvmwexnofg'], zoo), 'lmnouvw', `${q}: Schluss beim ersten Elefanten`)
+  assert.equal(text('Löwe', [...'ulmnvowxefg'], zoo), 'lmnou', 'Schluss, sobald drei Viertel der Löwen da sind')
+  assert.equal(text('Löwe', [...'uvelmnowxfg'], zoo), 'lmno', 'die Bildsuche versteht das Wort nicht: nur die Stichworte')
+  assert.equal(text('Löwe', null, zoo), 'lmno')
+  assert.equal(text('Löwe am Wasser', [...'uvnelmo'], zoo), 'nuv')
+  assert.equal(text('Löwe Namibia', [...'umlvnoe'], zoo), 'm', 'Fotos ohne Stichworte müssen im gesuchten Land liegen')
+  assert.equal(text('Namibia', [...'uefgmv'], zoo), 'efgm', 'ein Land braucht keine Ähnlichkeit')
+  const order = [...'ulvmwexnofg']
+  assert.deepEqual([of(zoo, 'Löwe', order).guess, of(zoo, 'Tränke', order).guess, of(zoo, 'Tränke', null).guess], [false, true, false])
+  const many = [...Array(50)].map((_, i) => photo(String(i), { tags: ['Elefant'] }))
+  assert.equal(of(many, 'Tränke', many.map((p) => p.id)).photos.length, 12)
 })
