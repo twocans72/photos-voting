@@ -37,7 +37,7 @@ export default function PrivacyPage() {
             <p>
               Die Suche filtert nach Reise, Zeit, Kamera, Stichwort sowie Land und Ort, jeweils nur unter den Fotos, die du sehen darfst. Land und Ort gibt es nur bei Fotos des Betreibers, nie bei
               hochgeladenen. Der Server erkennt Gesichter auf den Fotos, und der Betreiber kann ihnen Namen geben. Diese Namen sehen nur Mitglieder von Gruppen, denen er es ausdrücklich erlaubt.
-              Wonach du suchst, wird nicht gespeichert.
+              Eine Suche nach Bildinhalten rechnet der eigene Server, dein Suchtext geht an keinen fremden Dienst und wird nicht gespeichert.
             </p>
 
             <h2>Eigene Fotos hochladen</h2>
@@ -92,8 +92,8 @@ export default function PrivacyPage() {
             <h2>Search</h2>
             <p>
               Search filters by trip, date, camera, keyword, country and place, always only among the photos you are allowed to see. Country and place exist only for the operator&apos;s photos, never
-              for uploaded ones. The server detects faces in photos, and the operator can name them. Only members of groups that the operator has explicitly allowed can see these names. What you
-              search for is not stored.
+              for uploaded ones. The server detects faces in photos, and the operator can name them. Only members of groups that the operator has explicitly allowed can see these names. Searches
+              for image content run on the operator&apos;s own server: your text is not sent to any outside service and is not stored.
             </p>
 
             <h2>Uploading your own photos</h2>

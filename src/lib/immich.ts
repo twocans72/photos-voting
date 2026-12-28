@@ -103,6 +103,17 @@ export async function getAsset(assetId: string): Promise<ImmichAsset> {
   return call(IMMICH_API_KEY, 'GET', `/api/assets/${assetId}`)
 }
 
+/**
+ * Bildsuche von Immich: alle Fotos der Alben, das ähnlichste zuerst. Immich kennt
+ * keine Grenze zwischen Treffer und Nicht-Treffer, es ordnet nur. Die Form mit
+ * `filter` findet auch Beiträge von «Gäste»; die ältere nur eigene Bilder.
+ */
+export async function rankByText(query: string, language: string, immichAlbumIds: string[]): Promise<string[]> {
+  const body = { query, language, size: 1000, filter: { albumIds: { any: immichAlbumIds }, type: { eq: 'IMAGE' } } }
+  const r = await call<SearchMetadataResponse>(IMMICH_API_KEY, 'POST', '/api/search/smart', body)
+  return (r.assets?.items || []).map((a) => a.id)
+}
+
 // ── Hochladen ──
 // Beiträge gehören dem Immich-Benutzer «Gäste» und laufen über dessen eigenen
 // Schlüssel. So landen sie nicht in der Timeline des Betreibers, und mit diesem

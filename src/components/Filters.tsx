@@ -79,6 +79,7 @@ function Section({ category: c, title, filters, counts, label, onChange, childre
 export function ActiveFilters({ filters, label, onChange }: Omit<Props, 'counts'>) {
   const { t, lang } = useLang()
   const items: { key: string; text: string; next: State }[] = []
+  if (filters.text) items.push({ key: 'text', text: `«${filters.text}»`, next: { ...filters, text: '' } })
   for (const c of CATEGORIES) for (const v of filters.picked[c] || []) items.push({ key: `${c}:${v}`, text: label(c, v), next: toggle(filters, c, v) })
   const day = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(lang === 'de' ? 'de-CH' : 'en-GB')
   if (filters.from) items.push({ key: 'from', text: `${t.searchFrom} ${day(filters.from)}`, next: { ...filters, from: '' } })
