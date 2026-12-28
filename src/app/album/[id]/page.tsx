@@ -330,6 +330,9 @@ export default function AlbumPage() {
         <Link href="/" className="back">
           ← {t.allAlbums}
         </Link>
+        <Link href={`/suche?album=${id}`} className="back" style={{ marginLeft: 20 }}>
+          {t.searchInAlbum}
+        </Link>
         <h1 className="display">{title || ' '}</h1>
         <div className="meta">
           {photos && (

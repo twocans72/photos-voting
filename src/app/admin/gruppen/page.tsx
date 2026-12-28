@@ -15,6 +15,7 @@ interface Group {
   name: string
   is_public: number
   can_download: number
+  can_people: number
   invite_token: string | null
   members: Member[]
 }
@@ -155,6 +156,13 @@ function GroupCard({ group, act }: { group: Group; act: (url: string, method: st
         <span>
           Mitglieder dürfen Fotos herunterladen
           <span className="block text-text-muted text-xs">Volle Grösse, ohne Standort und Kameradaten. Gilt für alle Fotos, die für diese Gruppe freigegeben sind, auch für Beiträge anderer.</span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-sm text-text-primary cursor-pointer">
+        <input type="checkbox" className="mt-1" checked={!!group.can_people} onChange={(e) => act(url, 'PATCH', { can_people: e.target.checked })} />
+        <span>
+          Mitglieder dürfen nach Personen suchen
+          <span className="block text-text-muted text-xs">Sie sehen dann in der Suche die Namen, die du in Immich vergeben hast. Gilt nur für Fotos, die für diese Gruppe freigegeben sind.</span>
         </span>
       </label>
 

@@ -299,5 +299,37 @@ if (!hasColumn('groups', 'can_download')) {
   console.log('✅ Migrated groups: added can_download column')
 }
 
+// ── Suche (2026-12) ──
+// asset_meta: was die Suche über ein Bild weiss, aus Immich gelesen (src/lib/meta.ts).
+// Wegwerfbar: Fehlt eine Zeile, liest der Takt sie neu. Bei Beiträgen bleiben Ort und
+// Stichworte leer. tags und people sind JSON-Listen.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS asset_meta (
+    asset_id TEXT PRIMARY KEY,
+    updated_at TEXT NOT NULL,
+    read_at INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    date TEXT NOT NULL,
+    day TEXT NOT NULL,
+    w INTEGER NOT NULL,
+    h INTEGER NOT NULL,
+    camera TEXT,
+    lens TEXT,
+    focal REAL,
+    f REAL,
+    exp TEXT,
+    iso INTEGER,
+    country TEXT,
+    place TEXT,
+    tags TEXT NOT NULL,
+    people TEXT NOT NULL
+  );
+`)
+// can_people: Die Gruppe darf nach Personen suchen und sieht dort deren Namen.
+if (!hasColumn('groups', 'can_people')) {
+  db.exec(`ALTER TABLE groups ADD COLUMN can_people INTEGER NOT NULL DEFAULT 0`)
+  console.log('✅ Migrated groups: added can_people column')
+}
+
 console.log('✅ Database migrated:', dbPath)
 db.close()

@@ -121,9 +121,19 @@ export function canSeeAsset(viewer: Viewer, assetId: string, albumId?: number): 
  * Bilder, die er über eine Gruppe mit Download sieht.
  */
 export function downloadable(viewer: Viewer, assetIds: string[]): Set<string> {
+  return throughGroups(viewer, 'can_download', assetIds)
+}
+
+/** Bei welchen Bildern darf der Betrachter die Namen der Personen sehen? Nur über eine Gruppe mit diesem Recht, auch bei eigenen Beiträgen. */
+export function peopleVisible(viewer: Viewer, assetIds: string[]): Set<string> {
+  return throughGroups({ ...viewer, userId: null }, 'can_people', assetIds)
+}
+
+/** Bilder, die der Betrachter über eine Gruppe mit dem Recht `right` sieht (oder als eigenen Beitrag). */
+function throughGroups(viewer: Viewer, right: 'can_download' | 'can_people', assetIds: string[]): Set<string> {
   if (viewer.all) return new Set(assetIds)
   const db = getDb()
-  const allowed = new Set((db.prepare('SELECT id FROM groups WHERE can_download = 1 AND is_public = 0').all() as { id: number }[]).map((g) => g.id))
+  const allowed = new Set((db.prepare(`SELECT id FROM groups WHERE ${right} = 1 AND is_public = 0`).all() as { id: number }[]).map((g) => g.id))
   const narrowed = { ...viewer, groups: viewer.groups.filter((g) => allowed.has(g)) }
   if (narrowed.groups.length === 0 && narrowed.userId === null) return new Set()
   const ok = db.prepare(

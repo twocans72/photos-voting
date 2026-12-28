@@ -5,6 +5,7 @@ export interface GroupRow {
   name: string
   is_public: number
   can_download: number
+  can_people: number
   invite_token: string | null
 }
 
@@ -17,7 +18,7 @@ export interface Member {
 
 /** Alle Gruppen, «Öffentlich» zuerst. */
 export function listGroups(): GroupRow[] {
-  return getDb().prepare('SELECT id, name, is_public, can_download, invite_token FROM groups ORDER BY is_public DESC, name COLLATE NOCASE').all() as GroupRow[]
+  return getDb().prepare('SELECT id, name, is_public, can_download, can_people, invite_token FROM groups ORDER BY is_public DESC, name COLLATE NOCASE').all() as GroupRow[]
 }
 
 export function members(groupId: number): Member[] {

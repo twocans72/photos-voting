@@ -20,6 +20,8 @@ export interface ImmichAsset {
   originalFileName: string
   fileCreatedAt: string
   fileModifiedAt: string
+  localDateTime?: string
+  updatedAt?: string
   type: 'IMAGE' | 'VIDEO'
   thumbhash: string | null
   width?: number
@@ -40,6 +42,9 @@ export interface ImmichAsset {
     exifImageWidth?: number
     exifImageHeight?: number
   }
+  // nur in der Einzelabfrage
+  tags?: { name: string; value: string }[]
+  people?: { name: string; isHidden: boolean }[]
 }
 export async function getAlbums(): Promise<ImmichAlbum[]> {
   const res = await fetch(`${IMMICH_URL}/api/albums`, {
@@ -93,6 +98,11 @@ export async function getAlbumAssets(albumId: string, withExif = true): Promise<
   }
   return all
 }
+/** Ein Bild mit Aufnahmedaten, Stichworten und Personen; die Albumabfrage liefert keine Stichworte. */
+export async function getAsset(assetId: string): Promise<ImmichAsset> {
+  return call(IMMICH_API_KEY, 'GET', `/api/assets/${assetId}`)
+}
+
 // ── Hochladen ──
 // Beiträge gehören dem Immich-Benutzer «Gäste» und laufen über dessen eigenen
 // Schlüssel. So landen sie nicht in der Timeline des Betreibers, und mit diesem

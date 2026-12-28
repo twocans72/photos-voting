@@ -1,6 +1,6 @@
 # Betrieb
 
-Stand: 27.12.2026 (Beitragen und Herunterladen).
+Stand: 28.12.2026 (Suche mit Filtern).
 
 ## Aufbau
 
@@ -29,6 +29,15 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 - **Bilder** gibt der Proxy nur an Leute, die sie sehen dürfen, und nur für den eigenen Browser-Speicher (`private`, ein Tag). Wer ein Bild schon geladen hatte, kann es nach einem Entzug bis zu einem Tag lang noch im Browser haben. Titelbilder in Mails tragen einen signierten Link (60 Tage, nur dieses Vorschaubild); er hängt an `NEXTAUTH_SECRET`.
 - **Name am Foto:** `asset_credits`, sonst der Standardname aus `settings.photographer`, beides im Admin.
 - **Umstellung:** Beim ersten Start wurden alle sichtbaren Alben «Öffentlich» (`settings.groups_v1`).
+
+## Suche
+
+`/suche` filtert über alle Alben, die jemand sehen darf. `/api/search` liefert genau diese Bilder mit ihren Werten (`src/lib/search.ts`), gefiltert und gezählt wird im Browser (`src/lib/searchFilter.ts`). So können auch die Trefferzahlen nichts über verborgene Bilder verraten. Die Filter stehen in der Adresse; wer den Link bekommt, sieht seine eigenen Treffer.
+
+- **Regeln** wie im Photoflow-Viewer: Kategorien mit UND, innerhalb einer Kategorie ODER, bei Stichworten und Personen UND. Die Zahl an einem Wert sagt, was er brächte.
+- **Bilddaten** (`asset_meta`, `src/lib/meta.ts`) liest der Takt aus Immich, ein Aufruf pro Bild: neue und geänderte gleich, die übrigen einmal am Tag, weil Stichworte und Namen das Änderungsdatum in Immich nicht berühren. Neue Fotos erscheinen deshalb bis zu 10 Minuten später in der Suche, neue Stichworte und Namen bis zu einem Tag. Die Tabelle ist wegwerfbar: `DELETE FROM asset_meta` liest beim nächsten Takt alles neu. Es genügt das Recht `asset.read`.
+- **Personen** (Namen aus Immich, ohne die dort ausgeblendeten) sehen nur Mitglieder von Gruppen mit `groups.can_people` (Admin, Gruppen), nur bei Bildern, die sie über eine solche Gruppe sehen, und nie die Öffentlichkeit. Stichworte, die gleich heissen wie eine Person oder unter «Personen/…» stehen, bleiben ohne dieses Recht ebenfalls weg.
+- **Land und Ort** sind für alle sichtbar, die das Bild sehen, Koordinaten nie. Bei Beiträgen speichert die Suche weder Ort noch Stichworte.
 
 ## Beitragen
 

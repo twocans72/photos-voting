@@ -90,7 +90,7 @@ export function setVisibility(assetId: string, groups: number[]): void {
 function forget(assetId: string): void {
   const db = getDb()
   db.transaction(() => {
-    for (const table of ['album_assets', 'asset_access', 'asset_credits', 'ratings', 'favorites', 'contributions']) {
+    for (const table of ['album_assets', 'asset_access', 'asset_credits', 'ratings', 'favorites', 'contributions', 'asset_meta']) {
       db.prepare(`DELETE FROM ${table} WHERE asset_id = ?`).run(assetId)
     }
   })()

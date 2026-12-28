@@ -23,11 +23,31 @@ export const GUEST = uuid(701)
 
 /**
  * Nachgestelltes Immich mit zwei Benutzern: Der Schlüssel «test» gehört dem Betreiber,
- * «gast» dem Benutzer für Beiträge. `im.guest` hält dessen Dateien, `im.log` die Aufrufe.
+ * «gast» dem Benutzer für Beiträge. `im.guest` hält dessen Dateien, `im.log` die Aufrufe,
+ * `im.meta` je Bild abweichende Angaben (exifInfo, tags, people, updatedAt, localDateTime).
  */
 function fakeImmich(albums) {
-  const im = { guest: new Map(), shared: new Set(), originals: new Map(), log: [], failAdd: false, next: 5000 }
+  const im = { guest: new Map(), shared: new Set(), originals: new Map(), meta: new Map(), log: [], failAdd: false, next: 5000 }
   const trashed = (id) => im.guest.get(id)?.trashed
+  const describe = (id, i) => {
+    const date = new Date(Date.UTC(2026, 5, 1, 12, i)).toISOString()
+    const { exifInfo, ...rest } = im.meta.get(id) || {}
+    return {
+      id,
+      ownerId: im.guest.has(id) ? GUEST : OWNER,
+      type: 'IMAGE',
+      originalFileName: `IMG_${i}.jpg`,
+      fileCreatedAt: date,
+      localDateTime: date,
+      updatedAt: '2026-06-02T00:00:00.000Z',
+      width: i % 3 ? 1500 : 1000,
+      height: i % 3 ? 1000 : 1500,
+      tags: [],
+      people: [],
+      ...rest,
+      exifInfo: { make: 'Hasselblad', model: 'X2D II 100C', latitude: 78.2, longitude: 15.6, ...exifInfo },
+    }
+  }
   im.server = http.createServer((req, res) => {
     const chunks = []
     req.on('data', (c) => chunks.push(c))
@@ -88,21 +108,18 @@ function fakeImmich(albums) {
         res.setHeader('content-type', file[0] === 0xff ? 'image/jpeg' : file[0] === 0x89 ? 'image/png' : 'image/heic')
         return res.end(file)
       }
+      hit = req.url.match(/^\/api\/assets\/([0-9a-f-]+)$/)
+      if (hit && req.method === 'GET') {
+        if (!albums.some((a) => a.assets.includes(hit[1])) || trashed(hit[1])) return refuse(400)
+        im.reads = (im.reads || 0) + 1
+        return json(describe(hit[1], Number(hit[1].slice(-6))))
+      }
       if (req.url === '/api/albums') {
         return json(albums.map((a) => ({ id: a.id, albumName: a.name, description: '', assetCount: a.assets.length, albumThumbnailAssetId: a.cover })))
       }
       if (req.url === '/api/search/metadata') {
         const album = albums.find((a) => a.id === JSON.parse(body).albumIds[0])
-        const items = album.assets.filter((id) => !trashed(id)).map((id, i) => ({
-          id,
-          ownerId: im.guest.has(id) ? GUEST : OWNER,
-          type: 'IMAGE',
-          originalFileName: `IMG_${i}.jpg`,
-          fileCreatedAt: new Date(Date.UTC(2026, 5, 1, 12, i)).toISOString(),
-          width: i % 3 ? 1500 : 1000,
-          height: i % 3 ? 1000 : 1500,
-          exifInfo: { make: 'Hasselblad', model: 'X2D II 100C', latitude: 78.2, longitude: 15.6 },
-        }))
+        const items = album.assets.filter((id) => !trashed(id)).map((id, i) => ({ ...describe(id, i), tags: undefined, people: [] }))
         return json({ assets: { items, nextPage: null } })
       }
       const m = req.url.match(/^\/api\/assets\/([0-9a-f-]+)\/thumbnail/)

@@ -33,6 +33,13 @@ export default function PrivacyPage() {
             <p>Deine Stimmen fliessen anonym in die «Wand aller» ein. Deine Favoriten, deine Gruppen und deine E-Mail-Adresse sieht ausser dem Betreiber niemand.</p>
             <p>Der Betreiber kann deine Adresse schon vor deiner ersten Anmeldung in eine Gruppe eintragen, damit du nach dem Anmelden gleich die richtigen Alben siehst. An jedem Foto steht der Name der Person, die es gemacht hat.</p>
 
+            <h2>Suche</h2>
+            <p>
+              Die Suche filtert nach Reise, Zeit, Kamera, Stichwort sowie Land und Ort, jeweils nur unter den Fotos, die du sehen darfst. Land und Ort gibt es nur bei Fotos des Betreibers, nie bei
+              hochgeladenen. Der Server erkennt Gesichter auf den Fotos, und der Betreiber kann ihnen Namen geben. Diese Namen sehen nur Mitglieder von Gruppen, denen er es ausdrücklich erlaubt.
+              Wonach du suchst, wird nicht gespeichert.
+            </p>
+
             <h2>Eigene Fotos hochladen</h2>
             <p>
               In manchen Alben können Mitglieder einer Gruppe Fotos beitragen. Du legst bei jedem Foto fest, wer es sieht, und kannst das später ändern oder das Foto löschen. Der Betreiber sieht alle
@@ -81,6 +88,13 @@ export default function PrivacyPage() {
             </ul>
             <p>Your votes feed anonymously into &quot;Everyone&apos;s wall&quot;. Nobody but the operator can see your favourites, your groups or your email address.</p>
             <p>The operator may add your address to a group before you first sign in, so that you see the right albums straight away. Every photo shows the name of the person who took it.</p>
+
+            <h2>Search</h2>
+            <p>
+              Search filters by trip, date, camera, keyword, country and place, always only among the photos you are allowed to see. Country and place exist only for the operator&apos;s photos, never
+              for uploaded ones. The server detects faces in photos, and the operator can name them. Only members of groups that the operator has explicitly allowed can see these names. What you
+              search for is not stored.
+            </p>
 
             <h2>Uploading your own photos</h2>
             <p>
