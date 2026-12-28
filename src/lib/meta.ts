@@ -68,12 +68,14 @@ export async function refreshMeta(): Promise<number> {
   const queue = (
     db
       .prepare(
-        `SELECT DISTINCT aa.asset_id AS id FROM album_assets aa JOIN albums a ON a.id = aa.album_id LEFT JOIN asset_meta m ON m.asset_id = aa.asset_id
-         WHERE a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(m.read_at, 0) < ?`
+        `SELECT aa.asset_id AS id FROM album_assets aa JOIN albums a ON a.id = aa.album_id LEFT JOIN asset_meta m ON m.asset_id = aa.asset_id
+         WHERE a.gone_at IS NULL AND COALESCE(m.read_at, 0) < ?
+         GROUP BY aa.asset_id ORDER BY MAX(a.is_visible)`
       )
       .all(Date.now() - MAX_AGE) as { id: string }[]
   ).map((r) => r.id)
   let read = 0
+  // Gelesen wird von hinten, also zuerst, was Besucher sehen
   const work = async () => {
     for (let id = queue.pop(); id; id = queue.pop()) {
       try {

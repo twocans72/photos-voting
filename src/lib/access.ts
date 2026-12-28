@@ -73,6 +73,11 @@ export function assetSql(viewer: Viewer, asset: string, album: string): string {
     ELSE EXISTS (SELECT 1 FROM album_groups alg WHERE alg.album_id = ${album} AND alg.group_id IN (${ids})) END)`
 }
 
+/** SQL-Bedingung «Album `a` ist offen»: eingeschaltet und in Immich vorhanden. Der Admin sieht auch die ausgeschalteten. */
+export function openSql(viewer: Viewer): string {
+  return viewer.all ? 'a.gone_at IS NULL' : 'a.is_visible = 1 AND a.gone_at IS NULL'
+}
+
 /** SQL-Bedingung «dieser Betrachter sieht das Album»: über seine Gruppen oder weil darin ein Bild für ihn frei ist. */
 export function albumSql(viewer: Viewer, album: string): string {
   if (viewer.all) return '1'
@@ -92,9 +97,9 @@ export function countSql(viewer: Viewer, album: string): string {
   return `(SELECT COUNT(*) FROM album_assets na WHERE na.album_id = ${album} AND ${assetSql(viewer, 'na.asset_id', 'na.album_id')})`
 }
 
-/** Öffentliches Album, wenn der Betrachter es sehen darf. Sonst undefined, ohne zu verraten, ob es existiert. */
+/** Offenes Album, wenn der Betrachter es sehen darf. Sonst undefined, ohne zu verraten, ob es existiert. */
 export function findAlbum<T>(viewer: Viewer, id: string | number): T | undefined {
-  return getDb().prepare(`SELECT a.* FROM albums a WHERE a.id = ? AND a.is_visible = 1 AND a.gone_at IS NULL AND ${albumSql(viewer, 'a.id')}`).get(id) as T | undefined
+  return getDb().prepare(`SELECT a.* FROM albums a WHERE a.id = ? AND ${openSql(viewer)} AND ${albumSql(viewer, 'a.id')}`).get(id) as T | undefined
 }
 
 /** Alle Bilder eines Albums, die der Betrachter sieht. */
@@ -105,12 +110,12 @@ export function visibleAssets(viewer: Viewer, albumId: number): Set<string> {
   return new Set(rows.map((r) => r.asset_id))
 }
 
-/** Sieht der Betrachter dieses Bild in einem sichtbaren Album (oder genau in `albumId`)? */
+/** Sieht der Betrachter dieses Bild in einem offenen Album (oder genau in `albumId`)? */
 export function canSeeAsset(viewer: Viewer, assetId: string, albumId?: number): boolean {
   return !!getDb()
     .prepare(
       `SELECT 1 FROM album_assets aa JOIN albums a ON a.id = aa.album_id
-       WHERE aa.asset_id = ? AND (? IS NULL OR aa.album_id = ?) AND a.is_visible = 1 AND a.gone_at IS NULL
+       WHERE aa.asset_id = ? AND (? IS NULL OR aa.album_id = ?) AND ${openSql(viewer)}
        AND ${assetSql(viewer, 'aa.asset_id', 'aa.album_id')} LIMIT 1`
     )
     .get(assetId, albumId ?? null, albumId ?? null)

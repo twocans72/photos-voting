@@ -29,9 +29,10 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}))
   const query = typeof body.query === 'string' ? body.query.trim().slice(0, 200) : ''
   if (!query) return NextResponse.json({ error: 'empty' }, { status: 400 })
+  const only = Array.isArray(body.albums) ? body.albums.filter(Number.isInteger) : []
   if (tooFast(ipHash(request.headers))) return NextResponse.json({ error: 'too_fast' }, { status: 429 })
   try {
-    return NextResponse.json({ ids: await textHits(await getViewer(), query, body.lang === 'en' ? 'en' : 'de') })
+    return NextResponse.json({ ids: await textHits(await getViewer(), query, body.lang === 'en' ? 'en' : 'de', only) })
   } catch (err) {
     console.error('[suche] Bildsuche von Immich fehlgeschlagen:', err)
     return NextResponse.json({ error: 'immich' }, { status: 502 })
