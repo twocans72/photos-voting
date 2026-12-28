@@ -37,6 +37,7 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 - **Regeln** wie im Photoflow-Viewer: Kategorien mit UND, innerhalb einer Kategorie ODER, bei Stichworten und Personen UND. Die Zahl an einem Wert sagt, was er brächte.
 - **Bilddaten** (`asset_meta`, `src/lib/meta.ts`) liest der Takt aus Immich, ein Aufruf pro Bild: neue und geänderte gleich, die übrigen einmal am Tag, weil Stichworte und Namen das Änderungsdatum in Immich nicht berühren. Neue Fotos erscheinen deshalb bis zu 10 Minuten später in der Suche, neue Stichworte und Namen bis zu einem Tag. Die Tabelle ist wegwerfbar: `DELETE FROM asset_meta` liest beim nächsten Takt alles neu. Es genügt das Recht `asset.read`.
 - **Personen** (Namen aus Immich, ohne die dort ausgeblendeten) sehen nur Mitglieder von Gruppen mit `groups.can_people` (Admin, Gruppen), nur bei Bildern, die sie über eine solche Gruppe sehen, und nie die Öffentlichkeit. Stichworte, die gleich heissen wie eine Person oder unter «Personen/…» stehen, bleiben ohne dieses Recht ebenfalls weg.
+- **Bereinigt** wird beim Ausliefern (`src/lib/search.ts`): die Brennweite am Objektivnamen (`XCD 35-100E@35`) und die Importvermerke `googlephotos…` unter den Stichworten.
 - **Land und Ort** sind für alle sichtbar, die das Bild sehen, Koordinaten nie. Bei Beiträgen speichert die Suche weder Ort noch Stichworte.
 
 ## Beitragen
