@@ -9,7 +9,8 @@ import { EMOJI, Stats } from '@/lib/photo'
 import { byText, Category, Filters, Found, fromQuery, NO_FILTERS, search, SearchAlbum, toQuery } from '@/lib/searchFilter'
 import { ActiveFilters, FilterPanel } from '@/components/Filters'
 import { Focus } from '@/components/Focus'
-import { IconClose, IconFilter, IconSearch, SiteFooter, SiteHeader } from '@/components/ui'
+import { IconCheck, IconClose, IconFilter, IconSearch, SiteFooter, SiteHeader } from '@/components/ui'
+import { SelectionBar, useSelection } from '@/components/Selection'
 import { Wall } from '@/components/Wall'
 
 const PAGE = 120 // so viele Kacheln kommen beim Scrollen jeweils dazu
@@ -144,6 +145,7 @@ export default function SearchPage() {
 
   const index = focusId ? result.photos.findIndex((p) => p.id === focusId) : -1
   const focused = index >= 0 ? result.photos[index] : null
+  const selection = useSelection(result.photos, !!focused || panel)
   const albumOf = (p: Found) => data?.albums.find((a) => p.albums.includes(a.id) && a.open)?.id ?? p.albums[0]
   const canRate = !!focused && !!data?.albums.some((a) => focused.albums.includes(a.id) && a.open)
 
@@ -223,6 +225,12 @@ export default function SearchPage() {
           <div className="search-head">
             <h1 className="display">{t.search}</h1>
             <span role="status">{!data || searching ? t.loading : t.searchHits(result.photos.length) + (found.guess ? ` · ${t.searchGuess}` : '')}</span>
+            {selection.possible && (
+              <button className="pill search-select" aria-label={t.select} onClick={selection.start}>
+                <IconCheck />
+                <span className="txt">{t.select}</span>
+              </button>
+            )}
             <button className="pill search-open" onClick={() => setPanel(true)}>
               <IconFilter size={18} />
               {t.filter}
@@ -262,7 +270,7 @@ export default function SearchPage() {
             <p className="search-note">{data.photos.length === 0 ? t.searchEmpty : t.noneMatch}</p>
           ) : (
             // Antippen öffnet hier das Bild, statt es zu bewerten; bewertet wird in der Grossansicht
-            <Wall photos={shown} levels={NO_LEVELS} mine={mine} favs={favs} canRate={false} onRate={rate} onFav={toggleFav} onFocus={setFocusId} />
+            <Wall photos={shown} levels={NO_LEVELS} mine={mine} favs={favs} canRate={false} onRate={rate} onFav={toggleFav} onFocus={setFocusId} selection={selection} />
           )}
           <div ref={end} />
           {ready && !user && data && (
@@ -292,6 +300,7 @@ export default function SearchPage() {
           albumLink={`/album/${albumOf(focused)}?focus=${focused.id}`}
         />
       )}
+      <SelectionBar selection={selection} />
       {toast && (
         <div className="glass glass-dk toast" role="status">
           {toast}

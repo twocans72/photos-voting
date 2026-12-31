@@ -8,7 +8,8 @@ import { pick } from '@/lib/albumText'
 import { countryName } from '@/lib/countries'
 import { exifLine, imgUrl, Photo } from '@/lib/photo'
 import type { TimelineItem } from '@/lib/immich'
-import { IconAlbum, IconCheck, IconClose, IconNext, IconPrev, IconTrash, SiteFooter, SiteHeader } from '@/components/ui'
+import { useDownloads } from '@/components/Downloads'
+import { IconAlbum, IconCheck, IconClose, IconDownload, IconNext, IconPrev, IconTrash, SiteFooter, SiteHeader } from '@/components/ui'
 
 /** `albums`: Alben der Website, in denen es liegt */
 type Item = TimelineItem & { albums: number[] }
@@ -48,6 +49,7 @@ const get = <T,>(url: string): Promise<T> => fetch(url, { cache: 'no-store' }).t
 export default function TimelinePage() {
   const { t, lang } = useLang()
   const { admin, ready } = useSession()
+  const download = useDownloads()
   const open = !!admin && admin.viewAs === null
   const [months, setMonths] = useState<Month[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -257,6 +259,15 @@ export default function TimelinePage() {
     setToast({ text: t.tlAdded(r.added, pick(lang, album.title_de || album.title, album.title_en)) + (r.already ? `, ${t.tlAlready(r.already)}` : '') })
   }
 
+  /** Auswahl herunterladen, in der Reihenfolge der Timeline. */
+  const save = () => {
+    const photos = Array.from(selected.values()).filter((p) => !p.video).sort((a, b) => b.day.localeCompare(a.day))
+    if (photos.length < selected.size) setToast({ text: t.dlNoVideo })
+    if (!photos.length) return
+    download(photos.map((p) => p.id))
+    clear()
+  }
+
   const years = useMemo(() => Array.from(new Set((months || []).map((m) => m.month.slice(0, 4)))), [months])
   const countOf = (m: Month) => loaded[m.month]?.length ?? m.count
   const total = (months || []).reduce((n, m) => n + countOf(m), 0)
@@ -359,6 +370,9 @@ export default function TimelinePage() {
             <IconClose />
           </button>
           <span role="status">{t.tlSelected(selected.size)}</span>
+          <button aria-label={t.download} title={t.download} onClick={save}>
+            <IconDownload size={22} />
+          </button>
           <button aria-label={t.tlAdd} title={t.tlAdd} onClick={() => setAsk({ what: 'album', items: Array.from(selected.values()) })}>
             <IconAlbum />
           </button>
@@ -674,6 +688,11 @@ function Large({ item, go, onClose, onAsk, quiet }: { item: Item; go: (d: 1 | -1
           </span>
         ))}
       </div>
+      {!item.video && (
+        <a className="glass fround save" href={`/api/download/${item.id}`} download aria-label={t.download} title={t.download}>
+          <IconDownload />
+        </a>
+      )}
       <button className="glass fround close" aria-label={t.focusClose} onClick={onClose}>
         <IconClose />
       </button>

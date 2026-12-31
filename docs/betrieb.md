@@ -69,7 +69,7 @@ Mitglieder laden im Album über «Fotos hinzufügen» hoch, wenn ihre Gruppe es 
 
 ## Herunterladen
 
-Pro Gruppe einschaltbar (Admin, Gruppen, `groups.can_download`), nie für «Öffentlich». `IMMICH_API_KEY` braucht dafür `asset.download`. Eigene Beiträge kann jede Person herunterladen. `src/lib/strip.ts` entfernt Standort, Kameradaten und Kommentare, ohne das Bild neu zu rechnen; von HEIC und anderen Formaten gibt es das JPEG aus Immich. Eine Datei, die sich nicht bereinigen lässt, geht nicht hinaus.
+Pro Gruppe einschaltbar (Admin, Gruppen, `groups.can_download`), nie für «Öffentlich». `IMMICH_API_KEY` braucht dafür `asset.download`. Eigene Beiträge kann jede Person herunterladen. `src/lib/strip.ts` entfernt Standort, Kameradaten und Kommentare, ohne das Bild neu zu rechnen; von HEIC und anderen Formaten gibt es das JPEG aus Immich. Mehrere Bilder lädt der Browser nacheinander als einzelne Dateien (`src/components/Downloads.tsx`, zwei gleichzeitig); beim ersten Mal fragt er, ob die Website mehrere Dateien laden darf. In Alben und Suche wählt das Häkchen oben links, am Handy der Knopf «Auswählen»; beides sieht nur, wer herunterladen darf. Der Admin lädt so auch aus der Timeline. Eine Datei, die sich nicht bereinigen lässt, geht nicht hinaus.
 
 ## Tests
 
