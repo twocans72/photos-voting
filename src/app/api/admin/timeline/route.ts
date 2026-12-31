@@ -33,11 +33,11 @@ export async function GET(request: NextRequest) {
 /**
  * Ausgewählte Bilder ändern. `action`:
  * `trash` = in den Papierkorb von Immich, `restore` = zurückholen, `album` = zum Album `albumId` hinzufügen,
- * `unalbum` = aus diesem Album nehmen (das Bild bleibt in Immich).
+ * `unalbum` = aus diesem Album nehmen (das Bild bleibt in Immich). Mit `undo` zählt Hinzugefügtes nicht als neu.
  */
 export async function POST(request: NextRequest) {
   if (!(await getViewer()).all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const { ids, action, albumId } = await request.json().catch(() => ({}))
+  const { ids, action, albumId, undo } = await request.json().catch(() => ({}))
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 20000 || !ids.every((id) => typeof id === 'string' && UUID.test(id))) return NextResponse.json({ error: 'ids' }, { status: 400 })
   if (!['trash', 'restore', 'album', 'unalbum'].includes(action)) return NextResponse.json({ error: 'action' }, { status: 400 })
   if (!editConfigured()) return NextResponse.json({ error: 'no_key' }, { status: 409 })
@@ -47,9 +47,16 @@ export async function POST(request: NextRequest) {
     else {
       const album = getDb().prepare('SELECT id, immich_id FROM albums WHERE id = ? AND gone_at IS NULL').get(Number(albumId)) as { id: number; immich_id: string } | undefined
       if (!album) return NextResponse.json({ error: 'album' }, { status: 404 })
-      const result = action === 'album' ? await addOwnToAlbum(album.immich_id, ids) : { removed: await removeOwnFromAlbum(album.immich_id, ids) }
+      // Beiträge gehören in ihr Album: herausgenommen lägen sie unsichtbar beim Benutzer «Gäste»
+      const contributed = getDb().prepare('SELECT 1 FROM contributions WHERE asset_id = ?')
+      const own = action === 'album' ? ids : ids.filter((id) => !contributed.get(id))
+      const result = action === 'album' ? await addOwnToAlbum(album.immich_id, ids) : { removed: own.length ? await removeOwnFromAlbum(album.immich_id, own) : 0, kept: ids.length - own.length }
       // In Immich ist es geschehen; hakt nur das Nachführen, holt es der nächste Takt nach
       await syncAlbumAssets(album.id, album.immich_id).catch((err) => console.error('[timeline] Album nicht nachgeführt:', err))
+      if (action === 'album' && undo === true) {
+        const known = getDb().prepare('UPDATE album_assets SET notified = 1 WHERE album_id = ? AND asset_id = ?')
+        getDb().transaction(() => ids.forEach((id) => known.run(album.id, id)))()
+      }
       return NextResponse.json(result)
     }
     return NextResponse.json({ ok: true })

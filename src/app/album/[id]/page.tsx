@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { communityLevels, EMOJI, Photo, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
 import { pick } from '@/lib/albumText'
+import { changeOwn } from '@/lib/ownPhotos'
 import { useSession } from '@/lib/SessionContext'
 import { Heart, IconArrows, IconCheck, IconClose, IconPlus, SiteFooter, SiteHeader } from '@/components/ui'
 import { SelectionBar, useSelection } from '@/components/Selection'
@@ -34,7 +35,7 @@ export default function AlbumPage() {
   const id = useParams().id as string
   const router = useRouter()
   const { t, lang } = useLang()
-  const { user, ready, openLogin } = useSession()
+  const { user, admin, ready, openLogin } = useSession()
 
   const [album, setAlbum] = useState<AlbumInfo | null>(null)
   const [photos, setPhotos] = useState<Photo[] | null>(null)
@@ -49,14 +50,14 @@ export default function AlbumPage() {
   const [kompass, setKompass] = useState(false)
   const [upload, setUpload] = useState(false)
   const [hint, setHint] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const modeSet = useRef(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const say = useCallback((msg: string) => {
-    setToast(msg)
+  const say = useCallback((text: string, undo?: () => void) => {
+    setToast({ text, undo })
     if (toastTimer.current) clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(null), 3500)
+    toastTimer.current = setTimeout(() => setToast(null), undo ? 10000 : 3500)
   }, [])
 
   const fetchPhotos = useCallback(async () => {
@@ -64,7 +65,8 @@ export default function AlbumPage() {
     if (r.status === 404) throw { notFound: true }
     const data = await r.json()
     if (!r.ok) throw { status: data.status || r.status }
-    return (data as Photo[]).sort((a, b) => a.date.localeCompare(b.date))
+    // Neueste zuerst, wie in Suche und Timeline
+    return (data as Photo[]).sort((a, b) => b.date.localeCompare(a.date))
   }, [id])
 
   // Bilder des Albums (einmal pro Album)
@@ -241,6 +243,26 @@ export default function AlbumPage() {
   const focusIndex = focusId ? shown.findIndex((p) => p.id === focusId) : -1
   const canRate = !!album?.open
   const selection = useSelection(shown, focusIndex >= 0 || kompass || upload)
+
+  // Nur der Admin, und nicht, solange er die Website als Gruppe ansieht
+  const manages = !!admin && admin.viewAs === null
+  const removeFromAlbum = async (chosen: Photo[]) => {
+    const ids = chosen.map((p) => p.id)
+    const failed = (e: unknown) => say(e === 'no_key' ? t.tlNoKey : e === 'key_rights' ? t.tlKeyRights : t.errorGeneric)
+    const again = () => {
+      fetchPhotos().then(setPhotos, () => {})
+      loadRatings().catch(() => {})
+    }
+    try {
+      const { removed, kept }: { removed: number; kept: number } = await changeOwn({ action: 'unalbum', ids, albumId: Number(id) })
+      again()
+      const text = t.tlRemoved(removed, album ? pick(lang, album.title, album.title_en) : '') + (kept ? `, ${t.contributionsStay(kept)}` : '')
+      if (!removed) return say(text)
+      say(text, () => changeOwn({ action: 'album', ids, albumId: Number(id), undo: true }).then(again, failed))
+    } catch (e) {
+      failed(e)
+    }
+  }
 
   if (error?.notFound) {
     return (
@@ -429,13 +451,23 @@ export default function AlbumPage() {
         <Kompass title={title} photos={photos} mine={mine} favs={favs} onRate={rate} onFav={toggleFav} onClose={() => setKompass(false)} />
       )}
 
-      <SelectionBar selection={selection} />
+      <SelectionBar selection={selection} onRemove={manages ? removeFromAlbum : undefined} />
 
       {upload && <Contribute albumId={id} onClose={() => setUpload(false)} onChanged={reload} />}
 
       {toast && (
         <div className="glass glass-dk toast" role="status">
-          {toast}
+          {toast.text}
+          {toast.undo && (
+            <button
+              onClick={() => {
+                toast.undo!()
+                setToast(null)
+              }}
+            >
+              {t.tlUndo}
+            </button>
+          )}
         </div>
       )}
     </>

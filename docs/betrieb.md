@@ -52,7 +52,7 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 - **Auswählen** wie in Immich: Häkchen am Foto (am Handy lange drücken), Umschalttaste für einen Bereich, Datum für den Tag, Häkchen am Monat für den Monat.
 - **Papierkorb** löscht nie endgültig (`force: false`); nach der Frist von Immich sind die Bilder weg, bis dahin lassen sie sich dort zurückholen. Aus den Alben der Website verschwinden sie beim nächsten Abgleich.
 - **Zu Album** geht in jedes Album, das die Website kennt; bei jedem steht, wer es sieht. Neue Bilder in einem sichtbaren Album kommen in die nächste Sammelmail. Videos zeigt die Website in Alben nicht.
-- **Aus Album entfernen:** in der Timeline im selben Fenster wie «Zu Album», im Admin auf der Albumseite bei den ausgewählten Bildern. Das Bild bleibt in Immich. Beiträge lassen sich so nicht entfernen, nur löschen.
+- **Aus Album entfernen:** im Album mit dem Pfeil-Symbol in der Auswahlleiste (nur Admin, mit «Rückgängig»), in der Timeline im selben Fenster wie «Zu Album», im Admin auf der Albumseite bei den ausgewählten Bildern. Das Bild bleibt in Immich. Beiträge lassen sich so nicht entfernen, nur löschen.
 - **Einrichten, einmalig:** In Immich unter dem Benutzer des Betreibers einen Schlüssel nur mit `asset.delete`, `albumAsset.create` und `albumAsset.delete` erstellen, als `IMMICH_EDIT_API_KEY` in die `.env`. In `docker-compose.yml` muss er an den Container durchgereicht werden.
 - **Admin-Anmeldung:** Nach 10 falschen Passwörtern in 15 Minuten ist der Anschluss so lange gesperrt.
 

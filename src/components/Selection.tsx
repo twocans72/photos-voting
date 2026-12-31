@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLang } from '@/lib/LanguageContext'
 import { Photo } from '@/lib/photo'
 import { useDownloads } from './Downloads'
-import { IconClose, IconDownload } from './ui'
+import { IconClose, IconDownload, IconOut } from './ui'
 
 export interface Selection {
   /** Auswahl läuft: Antippen wählt aus, statt zu bewerten oder zu öffnen */
@@ -16,6 +16,9 @@ export interface Selection {
   possible: boolean
   pick: (id: string, range: boolean) => void
   start: () => void
+  /** alles, was wählbar ist, ist gewählt */
+  full: boolean
+  /** wählt alles, oder nichts mehr, wenn schon alles gewählt ist */
   all: () => void
   clear: () => void
 }
@@ -48,6 +51,12 @@ export function useSelection(photos: Photo[], blocked: boolean): Selection {
     last.current = id
   }
 
+  const full = own.length > 0 && chosen.length === own.length
+  const all = () => {
+    setIds(full ? new Set() : new Set(own.map((p) => p.id)))
+    setStarted(true) // nach «Alle abwählen» geht die Auswahl weiter
+  }
+
   useEffect(() => {
     if (!active || blocked) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && clear()
@@ -55,14 +64,14 @@ export function useSelection(photos: Photo[], blocked: boolean): Selection {
     return () => window.removeEventListener('keydown', onKey)
   }, [active, blocked, clear])
 
-  return { active, ids, chosen, possible: own.length > 0, pick, start: () => setStarted(true), all: () => setIds(new Set(own.map((p) => p.id))), clear }
+  return { active, ids, chosen, possible: own.length > 0, pick, start: () => setStarted(true), full, all, clear }
 }
 
-/** Leiste oben, solange eine Auswahl läuft. */
-export function SelectionBar({ selection }: { selection: Selection }) {
+/** Leiste oben, solange eine Auswahl läuft. `onRemove` (nur Admin, nur im Album) nimmt die Bilder aus dem Album. */
+export function SelectionBar({ selection, onRemove }: { selection: Selection; onRemove?: (photos: Photo[]) => void }) {
   const { t } = useLang()
   const download = useDownloads()
-  const { active, chosen, all, clear } = selection
+  const { active, chosen, full, all, clear } = selection
   if (!active) return null
   const n = chosen.length
   return (
@@ -72,7 +81,7 @@ export function SelectionBar({ selection }: { selection: Selection }) {
       </button>
       <span role="status">{t.tlSelected(n)}</span>
       <button className="wide" onClick={all}>
-        {t.selectAll}
+        {full ? t.selectNone : t.selectAll}
       </button>
       <button
         aria-label={t.download}
@@ -85,6 +94,19 @@ export function SelectionBar({ selection }: { selection: Selection }) {
       >
         <IconDownload size={22} />
       </button>
+      {onRemove && (
+        <button
+          aria-label={t.removeFromAlbum}
+          title={t.removeFromAlbum}
+          disabled={n === 0}
+          onClick={() => {
+            onRemove(chosen)
+            clear()
+          }}
+        >
+          <IconOut />
+        </button>
+      )}
     </div>
   )
 }

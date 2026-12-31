@@ -42,6 +42,9 @@ export const IconTrash = ({ size = 22 }: { size?: number }) => <Stroke size={siz
 /** Aufgeschlagenes Fotoalbum */
 export const IconAlbum = ({ size = 22 }: { size?: number }) => <Stroke size={size} d="M12 6.5C10 5 7 4.5 3.5 4.5V18.5C7 18.5 10 19 12 20.5C14 19 17 18.5 20.5 18.5V4.5C17 4.5 14 5 12 6.5V20.5" />
 
+/** Aus dem Album hinaus */
+export const IconOut = ({ size = 22 }: { size?: number }) => <Stroke size={size} d="M10.5 4.5H4.5V19.5H10.5M10 12H20.5M16 7.5L20.5 12L16 16.5" />
+
 export function LangToggle() {
   const { lang, setLang } = useLang()
   const { user, setUser } = useSession()
