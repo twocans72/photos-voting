@@ -1180,6 +1180,17 @@
   font: inherit;
   font-size: 14px;
 }
+@media (max-width: 640px) {
+  .tl-bar {
+    gap: 0;
+    padding: 0 6px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .tl-bar .wide {
+    padding: 0 8px;
+  }
+}
 .tl-bar button:disabled {
   opacity: 0.35;
   cursor: default;

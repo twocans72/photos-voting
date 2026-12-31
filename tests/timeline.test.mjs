@@ -104,11 +104,18 @@ test('Zu Album hinzufügen: sofort im Album sichtbar, Doppelte werden gezählt',
 test('Aus Album entfernen: weg aus dem Album, nicht aus Immich', async () => {
   const trashCalls = () => app.immich.log.filter((l) => l === 'edit DELETE /api/assets').length
   const before = trashCalls()
-  assert.deepEqual((await post(admin, { action: 'unalbum', ids: [LOOSE, FILM], albumId: island.id })).data, { removed: 1 })
+  assert.deepEqual((await post(admin, { action: 'unalbum', ids: [LOOSE, FILM], albumId: island.id })).data, { removed: 1, kept: 0 })
   assert.equal((await anon.file(`/api/proxy/thumbnail/${LOOSE}`)).status, 404)
   assert.equal((await anon.file(`/api/proxy/thumbnail/${IN_ALBUM}`)).status, 200)
   assert.deepEqual((await admin.req('/api/admin/timeline?month=2026-11-01')).data.map((p) => p.albums), [[], [island.id]])
   assert.equal(trashCalls(), before, 'nichts landet im Papierkorb')
+  // Ein Beitrag bleibt im Album
+  app.db.prepare('INSERT INTO contributions (asset_id, user_id, created_at) VALUES (?, NULL, 0)').run(IN_ALBUM)
+  assert.deepEqual((await post(admin, { action: 'unalbum', ids: [IN_ALBUM], albumId: island.id })).data, { removed: 0, kept: 1 })
+  app.db.prepare('DELETE FROM contributions WHERE asset_id = ?').run(IN_ALBUM)
+  // Rückgängig: wieder da, aber keine Neuigkeit für die Sammelmail
+  assert.deepEqual((await post(admin, { action: 'album', ids: [LOOSE], albumId: island.id, undo: true })).data, { added: 1, already: 0 })
+  assert.equal(app.db.prepare('SELECT notified AS n FROM album_assets WHERE album_id = ? AND asset_id = ?').get(island.id, LOOSE).n, 1)
 })
 
 test('zehn falsche Passwörter sperren den Anschluss, die offene Anmeldung läuft weiter', async () => {

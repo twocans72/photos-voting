@@ -7,6 +7,7 @@ import { useSession } from '@/lib/SessionContext'
 import { pick } from '@/lib/albumText'
 import { countryName } from '@/lib/countries'
 import { exifLine, imgUrl, Photo } from '@/lib/photo'
+import { changeOwn } from '@/lib/ownPhotos'
 import type { TimelineItem } from '@/lib/immich'
 import { useDownloads } from '@/components/Downloads'
 import { IconAlbum, IconCheck, IconClose, IconDownload, IconNext, IconPrev, IconTrash, SiteFooter, SiteHeader } from '@/components/ui'
@@ -37,11 +38,6 @@ interface AdminAlbum {
 }
 
 const HOLD = 450 // ms, bis langes Drücken am Handy auswählt
-const change = (body: { action: 'trash' | 'restore' | 'album' | 'unalbum'; ids: string[]; albumId?: number }) =>
-  fetch('/api/admin/timeline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => {
-    const d = await r.json().catch(() => ({}))
-    return r.ok ? d : Promise.reject(d.error)
-  })
 
 const get = <T,>(url: string): Promise<T> => fetch(url, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
 
@@ -222,12 +218,12 @@ export default function TimelinePage() {
   const trash = async (items: Item[]) => {
     const ids = items.map((p) => p.id)
     const gone = new Set(ids)
-    await change({ action: 'trash', ids })
+    await changeOwn({ action: 'trash', ids })
     setAsk(null)
     clear()
     setLoaded((l) => Object.fromEntries(Object.entries(l).map(([m, list]) => [m, list.some((p) => gone.has(p.id)) ? list.filter((p) => !gone.has(p.id)) : list])))
     const undo = () =>
-      change({ action: 'restore', ids }).then(() => {
+      changeOwn({ action: 'restore', ids }).then(() => {
         // Neu lesen statt einsortieren: Immich kennt die Reihenfolge
         for (const m of new Set(items.map((p) => months!.find((x) => loaded[x.month]?.some((q) => q.id === p.id))?.month))) {
           if (!m) continue
@@ -245,14 +241,14 @@ export default function TimelinePage() {
   }
   const removeFrom = async (album: AdminAlbum, items: Item[]) => {
     const inside = items.filter((p) => p.albums.includes(album.id))
-    const r: { removed: number } = await change({ action: 'unalbum', ids: inside.map((p) => p.id), albumId: album.id })
+    const r: { removed: number } = await changeOwn({ action: 'unalbum', ids: inside.map((p) => p.id), albumId: album.id })
     mark(inside, (ids) => ids.filter((id) => id !== album.id))
     setAsk(null)
     clear()
-    setToast({ text: t.tlRemoved(r.removed, pick(lang, album.title_de || album.title, album.title_en)), undo: () => addTo(album, inside).catch(failure) })
+    setToast({ text: t.tlRemoved(r.removed, pick(lang, album.title_de || album.title, album.title_en)), undo: () => addTo(album, inside, true).catch(failure) })
   }
-  const addTo = async (album: AdminAlbum, items: Item[]) => {
-    const r: { added: number; already: number } = await change({ action: 'album', ids: items.map((p) => p.id), albumId: album.id })
+  const addTo = async (album: AdminAlbum, items: Item[], undo = false) => {
+    const r: { added: number; already: number } = await changeOwn({ action: 'album', ids: items.map((p) => p.id), albumId: album.id, undo })
     mark(items, (ids) => (ids.includes(album.id) ? ids : [...ids, album.id]))
     setAsk(null)
     clear()
