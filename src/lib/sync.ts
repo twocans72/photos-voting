@@ -1,4 +1,5 @@
 import { getDb } from './db'
+import { applyDefaultGroups } from './defaults'
 import { extendLotteries } from './lottery'
 import { guardGuestAssets } from './contributions'
 import { markChanged, refreshMeta } from './meta'
@@ -46,6 +47,7 @@ export async function syncAlbums(): Promise<number> {
     }
   })
   tx()
+  await applyDefaultGroups()
   return albums.length
 }
 

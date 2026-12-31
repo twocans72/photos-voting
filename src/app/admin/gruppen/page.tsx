@@ -16,6 +16,7 @@ interface Group {
   is_public: number
   can_download: number
   can_people: number
+  is_default: number
   invite_token: string | null
   members: Member[]
 }
@@ -103,7 +104,7 @@ export default function GroupsPage() {
   )
 }
 
-function GroupCard({ group, act }: { group: Group; act: (url: string, method: string, body?: unknown, done?: string) => Promise<{ added?: number; invalid?: string[] } | null> }) {
+function GroupCard({ group, act }: { group: Group; act: (url: string, method: string, body?: unknown, done?: string) => Promise<{ added?: number; invalid?: string[]; missing?: number } | null> }) {
   const [emails, setEmails] = useState('')
   const [name, setName] = useState(group.name)
   const [note, setNote] = useState<string | null>(null)
@@ -151,6 +152,23 @@ function GroupCard({ group, act }: { group: Group; act: (url: string, method: st
         {note && <p className="text-text-secondary text-xs mt-1">{note}</p>}
       </div>
 
+      <label className="flex items-start gap-2 text-sm text-text-primary cursor-pointer">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={!!group.is_default}
+          onChange={async (e) => {
+            const on = e.target.checked
+            if (on && !confirm(`«${group.name}» in alle Alben eintragen, auch in die bestehenden, und dort beitragen lassen?`)) return
+            const r = await act(url, 'PATCH', { is_default: on })
+            if (r && on) setNote(r.missing ? `Eingetragen. In ${r.missing} Alben geht das Beitragen noch nicht, das wird alle 10 Minuten neu versucht.` : 'In allen Alben eingetragen')
+          }}
+        />
+        <span>
+          Standard in jedem Album, darf beitragen
+          <span className="block text-text-muted text-xs">Gilt für alle bestehenden und neuen Alben. In einem einzelnen Album kannst du die Gruppe trotzdem abwählen. Zu sehen ist ein Album erst, wenn es auf «Sichtbar» steht.</span>
+        </span>
+      </label>
       <label className="flex items-start gap-2 text-sm text-text-primary cursor-pointer">
         <input type="checkbox" className="mt-1" checked={!!group.can_download} onChange={(e) => act(url, 'PATCH', { can_download: e.target.checked })} />
         <span>

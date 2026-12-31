@@ -71,7 +71,7 @@ function fakeImmich(albums) {
       if (hit && req.method === 'PUT') {
         const album = albums.find((a) => a.id === hit[1])
         if (hit[2] === 'users') {
-          if (guest) return refuse(400)
+          if (guest || im.failShare) return refuse(400)
           im.shared.add(album.id)
           return json({})
         }

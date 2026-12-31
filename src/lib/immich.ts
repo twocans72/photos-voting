@@ -49,7 +49,7 @@ export interface ImmichAsset {
 export async function getAlbums(): Promise<ImmichAlbum[]> {
   const res = await fetch(`${IMMICH_URL}/api/albums`, {
     headers,
-    next: { revalidate: 300 },
+    cache: 'no-store', // der Abgleich will den jetzigen Stand, sonst fehlt ein neues Album minutenlang,
   })
   if (!res.ok) throw new Error(`Immich API error: ${res.status}`)
   return res.json()
