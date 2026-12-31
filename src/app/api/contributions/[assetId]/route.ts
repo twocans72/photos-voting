@@ -2,7 +2,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
-import { choices, contributionsOf, removeContribution, setVisibility } from '@/lib/contributions'
+import { choices, contributionsOf, removeContribution, setVisibility, withOwn } from '@/lib/contributions'
 import { getDb } from '@/lib/db'
 import { getUser } from '@/lib/users'
 
@@ -13,17 +13,17 @@ async function own(assetId: string) {
   return user && photo ? { user, photo } : null
 }
 
-/** Ändert, wer das eigene Bild sieht (`groups`, leer = nur die Person selbst). */
+/** Ändert, wer das eigene Bild sieht: `groups` zusätzlich zu den eigenen Gruppen in seinen Alben. */
 export async function PATCH(request: NextRequest, props: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await props.params
   const mine = await own(assetId)
   if (!mine) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const groups: unknown = (await request.json().catch(() => ({}))).groups
+  const wanted: unknown = (await request.json().catch(() => ({}))).groups
   const albums = getDb().prepare('SELECT album_id FROM album_assets WHERE asset_id = ?').all(assetId) as { album_id: number }[]
   // Was schon gesetzt ist, darf bleiben, auch wenn es heute nicht mehr zur Wahl stünde
-  const allowed = new Set([...mine.photo.groups, ...albums.flatMap((a) => choices(mine.user.email, a.album_id).map((c) => c.id))])
-  if (!Array.isArray(groups) || !groups.every((g) => allowed.has(g))) return NextResponse.json({ error: 'visibility_invalid' }, { status: 400 })
-  setVisibility(assetId, Array.from(new Set(groups)))
+  const groups = Array.isArray(wanted) ? withOwn(wanted, albums.flatMap((a) => choices(mine.user.email, a.album_id)), mine.photo.groups) : null
+  if (!groups) return NextResponse.json({ error: 'visibility_invalid' }, { status: 400 })
+  setVisibility(assetId, groups)
   return NextResponse.json({ ok: true })
 }
 

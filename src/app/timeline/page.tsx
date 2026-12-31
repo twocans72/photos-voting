@@ -10,6 +10,7 @@ import { exifLine, imgUrl, Photo } from '@/lib/photo'
 import { changeOwn } from '@/lib/ownPhotos'
 import type { TimelineItem } from '@/lib/immich'
 import { useDownloads } from '@/components/Downloads'
+import { ZoomPhoto } from '@/components/ZoomPhoto'
 import { IconAlbum, IconCheck, IconClose, IconDownload, IconNext, IconPrev, IconTrash, SiteFooter, SiteHeader } from '@/components/ui'
 
 /** `albums`: Alben der Website, in denen es liegt */
@@ -600,7 +601,6 @@ function Placeholder({ count }: { count: number }) {
 function Large({ item, go, onClose, onAsk, quiet }: { item: Item; go: (d: 1 | -1) => void; onClose: () => void; onAsk: (what: 'trash' | 'album') => void; quiet: boolean }) {
   const { t, lang } = useLang()
   const [info, setInfo] = useState<{ id: string; data: Info } | null>(null)
-  const swipe = useRef<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
     const before = document.body.style.overflow
@@ -644,22 +644,7 @@ function Large({ item, go, onClose, onAsk, quiet }: { item: Item; go: (d: 1 | -1
       {item.video ? (
         <video key={item.id} className="photo" src={`/api/admin/video/${item.id}`} poster={imgUrl(item.id, 'preview')} controls autoPlay playsInline />
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={item.id}
-          className="photo"
-          src={imgUrl(item.id, 'preview')}
-          alt=""
-          draggable={false}
-          onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
-          onPointerUp={(e) => {
-            const s = swipe.current
-            swipe.current = null
-            if (!s) return
-            const dx = e.clientX - s.x
-            if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - s.y) * 1.5) go(dx < 0 ? 1 : -1)
-          }}
-        />
+        <ZoomPhoto key={item.id} id={item.id} alt="" full go={go} />
       )}
       <div className="bar">
         <button className="glass fround" aria-label={t.prev} onClick={() => go(-1)}>

@@ -1534,9 +1534,34 @@
   display: block;
   box-shadow: 0 40px 120px rgba(0, 0, 0, 0.65);
   animation: zoomin 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
-  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
+}
+/* Gesten macht ZoomPhoto selbst, der Browser soll nicht mitzoomen */
+.focus .zoomable {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+/* Am Computer; am Handy zoomen die Finger */
+.zoomer {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+}
+@media (pointer: coarse) {
+  .zoomer {
+    display: none;
+  }
+}
+.focus .zoomable[data-zoomed] {
+  cursor: grab;
+  box-shadow: none;
+}
+.focus:has([data-zoomed]) {
+  overflow: hidden;
 }
 @keyframes zoomin {
   from {
@@ -2015,6 +2040,14 @@
   border-color: var(--fresh);
   color: var(--on-fresh);
   font-weight: 600;
+}
+.up-choices .own {
+  background: rgba(255, 255, 255, 0.12);
+  cursor: default;
+  font-weight: 600;
+}
+.up-also {
+  margin: 16px 0 8px;
 }
 .up-note {
   margin: 8px 0 0;
