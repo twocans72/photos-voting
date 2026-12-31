@@ -7,7 +7,8 @@ import { communityLevels, EMOJI, Photo, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
 import { pick } from '@/lib/albumText'
 import { useSession } from '@/lib/SessionContext'
-import { Heart, IconArrows, IconClose, IconPlus, SiteFooter, SiteHeader } from '@/components/ui'
+import { Heart, IconArrows, IconCheck, IconClose, IconPlus, SiteFooter, SiteHeader } from '@/components/ui'
+import { SelectionBar, useSelection } from '@/components/Selection'
 import { Wall } from '@/components/Wall'
 import { Focus } from '@/components/Focus'
 import { Kompass } from '@/components/Kompass'
@@ -234,6 +235,7 @@ export default function AlbumPage() {
   const total = useMemo(() => Object.values(all).reduce((s, c) => s + c[0] + c[1] + c[2] + c[3], 0), [all])
   const focusIndex = focusId ? shown.findIndex((p) => p.id === focusId) : -1
   const canRate = !!album?.open
+  const selection = useSelection(shown, focusIndex >= 0 || kompass || upload)
 
   if (error?.notFound) {
     return (
@@ -350,6 +352,12 @@ export default function AlbumPage() {
           )}
           {album && !album.open && <span>{t.votingClosed}</span>}
         </div>
+        {selection.possible && (
+          <button className="pill" style={{ marginTop: 14, marginRight: 8 }} onClick={selection.start}>
+            <IconCheck />
+            {t.select}
+          </button>
+        )}
         {album && (album.contribute || album.contributed > 0) && (
           <button className="pill" style={{ marginTop: 14 }} onClick={() => setUpload(true)}>
             {album.contribute && <IconPlus />}
@@ -375,12 +383,12 @@ export default function AlbumPage() {
             <p>{picked.length > 0 ? t.noneMatch : t.noFavsHere}</p>
           </div>
         ) : (
-          <Wall photos={shown} levels={sizes}mine={mine} favs={favs} canRate={canRate} onRate={rate} onFav={toggleFav} onFocus={setFocusId} />
+          <Wall photos={shown} levels={sizes} mine={mine} favs={favs} canRate={canRate} onRate={rate} onFav={toggleFav} onFocus={setFocusId} selection={selection} />
         )}
       </main>
       <SiteFooter />
 
-      {hint && canRate && photos && photos.length > 0 && !kompass && focusIndex < 0 && (
+      {hint && !selection.active && canRate && photos && photos.length > 0 && !kompass && focusIndex < 0 && (
         <div className="glass glass-dk howto" role="dialog" aria-label={t.howToRate}>
           <button className="x" aria-label={t.hintDismiss} onClick={closeHint}>
             <IconClose size={16} />
@@ -415,6 +423,8 @@ export default function AlbumPage() {
       {kompass && photos && (
         <Kompass title={title} photos={photos} mine={mine} favs={favs} onRate={rate} onFav={toggleFav} onClose={() => setKompass(false)} />
       )}
+
+      <SelectionBar selection={selection} />
 
       {upload && <Contribute albumId={id} onClose={() => setUpload(false)} onChanged={reload} />}
 

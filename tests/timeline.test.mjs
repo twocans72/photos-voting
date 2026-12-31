@@ -1,5 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { JPG } from './bilder.mjs'
 import { Client, startApp, uuid } from './helpers.mjs'
 
 const [IN_ALBUM, LOOSE, FILM] = [1, 2, 3].map(uuid)
@@ -69,6 +70,15 @@ test('ungültiger Monat und Ausfall von Immich', async () => {
   app.immich.failTimeline = true
   assert.equal((await admin.req('/api/admin/timeline')).status, 502)
   app.immich.failTimeline = false
+})
+
+test('der Admin lädt auch Bilder ohne Album herunter, sonst niemand', async () => {
+  app.immich.originals.set(LOOSE, JPG)
+  const r = await admin.file(`/api/download/${LOOSE}`)
+  assert.equal(r.status, 200)
+  assert.equal(r.headers.get('content-type'), 'image/jpeg')
+  for (const c of [anon, member]) for (const id of [LOOSE, IN_ALBUM]) assert.equal((await c.file(`/api/download/${id}`)).status, 404)
+  assert.equal((await admin.file('/api/download/..%2Fusers')).status, 404)
 })
 
 test('Löschen heisst Papierkorb, nie endgültig, und lässt sich rückgängig machen', async () => {

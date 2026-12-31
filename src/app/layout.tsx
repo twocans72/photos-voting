@@ -4,6 +4,7 @@ import localFont from 'next/font/local'
 import './globals.css'
 import { LanguageProvider } from '@/lib/LanguageContext'
 import { SessionProvider } from '@/lib/SessionContext'
+import { DownloadProvider } from '@/components/Downloads'
 import { ViewAsBar } from '@/components/ViewAsBar'
 
 // Bricolage Grotesque (SIL Open Font License), lateinischer Zeichensatz, selbst
@@ -37,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-surface text-text-primary font-body antialiased min-h-screen">
         <LanguageProvider>
           <SessionProvider>
-            {children}
+            <DownloadProvider>{children}</DownloadProvider>
             <ViewAsBar />
           </SessionProvider>
         </LanguageProvider>

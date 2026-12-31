@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, PointerEvent } from 'react'
 import { EMOJI, exifLine, imgUrl, Photo, retryImage } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
-import { Heart, IconExpand } from './ui'
+import type { Selection } from './Selection'
+import { Heart, IconCheck, IconExpand } from './ui'
 
 interface Props {
   photos: Photo[]
@@ -15,6 +16,7 @@ interface Props {
   onRate: (id: string, value: number) => void
   onFav: (id: string) => void
   onFocus: (id: string) => void
+  selection: Selection
 }
 
 // Grösse einer Kachel in Rastereinheiten je Stufe: [unbewertet, Na ja, Ganz gut, Gefällt mir, Sackstark].
@@ -97,7 +99,7 @@ function holdLevel(ms: number): number {
   return ms < HOLD_START ? -1 : Math.floor((ms - HOLD_START) / HOLD_STEP) % 3
 }
 
-export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFocus }: Props) {
+export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFocus, selection }: Props) {
   const { t } = useLang()
   const { n, width } = useGrid()
   const gridRef = useRef<HTMLDivElement>(null)
@@ -129,7 +131,7 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
   }, [levels, n])
 
   const down = (e: PointerEvent<HTMLButtonElement>, id: string) => {
-    if (!canRate || e.button !== 0) return
+    if (!canRate || selection.active || e.button !== 0) return
     press.current = { id, t: Date.now(), x: e.clientX, y: e.clientY }
     setHold({ id, hl: -1 })
     if (timer.current) clearInterval(timer.current)
@@ -163,7 +165,7 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
   }
 
   return (
-    <div className="wall">
+    <div className={`wall${selection.active ? ' selecting' : ''}`}>
       <div className="wall-grid" ref={gridRef} style={{ ['--n' as string]: n }}>
         {photos.map((p, i) => {
           const level = levels[p.id] || 0
@@ -177,7 +179,7 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
             <div
               key={p.id}
               data-id={p.id}
-              className={`tile lv${level}${popId === p.id ? ' pop' : ''}${canRate ? '' : ' locked'}`}
+              className={`tile lv${level}${popId === p.id ? ' pop' : ''}${canRate ? '' : ' locked'}${p.dl ? ' pickable' : ''}${selection.ids.has(p.id) ? ' on' : ''}`}
               style={{ gridColumn: `span ${cols}`, gridRow: `span ${rows}` }}
               onPointerEnter={(e) => e.pointerType === 'mouse' && setTone(e.currentTarget)}
             >
@@ -190,7 +192,9 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
                 onPointerLeave={stop}
                 onPointerCancel={stop}
                 onContextMenu={(e) => e.preventDefault()}
+                onMouseDown={(e) => selection.active && e.shiftKey && e.preventDefault()}
                 onClick={(e) => {
+                  if (selection.active) return selection.pick(p.id, e.shiftKey)
                   // Tastatur (Enter/Leertaste) und gesperrte Alben öffnen den Fokus-Modus
                   if (e.detail === 0 || !canRate) onFocus(p.id)
                 }}
@@ -213,6 +217,17 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
                   </span>
                 )}
               </button>
+              {p.dl && (
+                <button
+                  className="tl-check"
+                  aria-pressed={selection.ids.has(p.id)}
+                  aria-label={`${t.select}: ${i + 1}`}
+                  onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+                  onClick={(e) => selection.pick(p.id, e.shiftKey)}
+                >
+                  <IconCheck />
+                </button>
+              )}
               {holding < 0 && <span className="exif">{exif}</span>}
               {my > 0 && holding < 0 && (
                 <span className="glass badge" aria-hidden="true">
