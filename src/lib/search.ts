@@ -5,6 +5,7 @@ import { getDb } from './db'
 import { rankByText } from './immich'
 import type { Counts, Stats } from './photo'
 import type { Found, SearchAlbum } from './searchFilter'
+import { videoInfo } from './videos'
 import { getVotingStatus } from '@/types'
 import type { Album } from '@/types'
 
@@ -53,6 +54,7 @@ export function searchable(viewer: Viewer, user: { id: number } | null, visitor:
   const visible = new Set(ids)
   const by = creditsFor()
   const dl = downloadable(viewer, ids)
+  const videos = videoInfo()
   const own = ownContributions(viewer.userId)
   const named = peopleVisible(viewer, ids)
   // Ein Stichwort, das zugleich der Name einer Person ist, verriete sie ohne das Recht dazu
@@ -71,7 +73,8 @@ export function searchable(viewer: Viewer, user: { id: number } | null, visitor:
       date: r.date,
       name: r.name,
       by: by(r.asset_id),
-      dl: dl.has(r.asset_id),
+      dl: dl.has(r.asset_id) && !videos.has(r.asset_id),
+      video: videos.get(r.asset_id),
       own: own.has(r.asset_id),
       exif: { camera: r.camera, lens: lensName(r.lens), focal: r.focal, f: r.f, exp: r.exp, iso: r.iso },
       day: r.day,

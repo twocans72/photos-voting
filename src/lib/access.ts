@@ -94,9 +94,9 @@ export function coverSql(viewer: Viewer, albumAlias: string): string {
     (${allowed} ORDER BY (SELECT AVG(cr.value) FROM ratings cr WHERE cr.asset_id = ca.asset_id) DESC, ca.asset_id LIMIT 1))`
 }
 
-/** Anzahl Bilder, die dieser Betrachter im Album sieht. */
-export function countSql(viewer: Viewer, album: string): string {
-  return `(SELECT COUNT(*) FROM album_assets na WHERE na.album_id = ${album} AND ${assetSql(viewer, 'na.asset_id', 'na.album_id')})`
+/** Anzahl Bilder, die dieser Betrachter im Album sieht, Videos eingeschlossen oder nur die Videos. */
+export function countSql(viewer: Viewer, album: string, onlyVideos = false): string {
+  return `(SELECT COUNT(*) FROM album_assets na ${onlyVideos ? 'JOIN asset_video nv ON nv.asset_id = na.asset_id ' : ''}WHERE na.album_id = ${album} AND ${assetSql(viewer, 'na.asset_id', 'na.album_id')})`
 }
 
 /** Offenes Album, wenn der Betrachter es sehen darf. Sonst undefined, ohne zu verraten, ob es existiert. */

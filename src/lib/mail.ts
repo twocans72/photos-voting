@@ -91,7 +91,9 @@ export interface DigestItem {
   titleEn: string | null
   coverAssetId: string | null
   isNewAlbum: boolean
+  /** Fotos und Videos zusammen */
   count: number
+  videos: number
 }
 
 export function digestMail(lang: Lang, items: DigestItem[], unsubToken: string): Omit<Mail, 'to'> {
@@ -101,6 +103,8 @@ export function digestMail(lang: Lang, items: DigestItem[], unsubToken: string):
   const account = `${base}/konto`
   const title = (i: DigestItem) => (!de && i.titleEn) || i.title
   const newAlbums = items.filter((i) => i.isNewAlbum)
+  const some = { photos: items.some((i) => i.count > i.videos), videos: items.some((i) => i.videos > 0) }
+  const kinds = [some.photos && (de ? 'Fotos' : 'photos'), some.videos && (de ? 'Videos' : 'videos')].filter(Boolean).join(de ? ' und ' : ' and ')
   const subject =
     newAlbums.length === 1
       ? de
@@ -111,17 +115,20 @@ export function digestMail(lang: Lang, items: DigestItem[], unsubToken: string):
           ? `${newAlbums.length} neue Alben auf Peduzzi Photos`
           : `${newAlbums.length} new albums on Peduzzi Photos`
         : de
-          ? 'Neue Fotos auf Peduzzi Photos'
-          : 'New photos on Peduzzi Photos'
+          ? `Neue ${kinds} auf Peduzzi Photos`
+          : `New ${kinds} on Peduzzi Photos`
 
+  /** «3 neue Fotos und 1 neues Video» */
+  const amount = (i: DigestItem, fresh: string) => {
+    const part = (n: number, one: string, many: string) => (n ? `${n} ${de && fresh && n === 1 ? 'neues ' : fresh}${n === 1 ? one : many}` : '')
+    return [part(i.count - i.videos, de ? 'Foto' : 'photo', de ? 'Fotos' : 'photos'), part(i.videos, de ? 'Video' : 'video', de ? 'Videos' : 'videos')].filter(Boolean).join(de ? ' und ' : ' and ')
+  }
   const line = (i: DigestItem) =>
     i.isNewAlbum
       ? de
-        ? `Neues Album mit ${i.count} Fotos`
-        : `New album with ${i.count} photos`
-      : de
-        ? `${i.count} neue ${i.count === 1 ? 'Foto' : 'Fotos'}`
-        : `${i.count} new ${i.count === 1 ? 'photo' : 'photos'}`
+        ? `Neues Album mit ${amount(i, '')}`
+        : `New album with ${amount(i, '')}`
+      : amount(i, de ? 'neue ' : 'new ')
 
   const blocks = items
     .map((i) => {

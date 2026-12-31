@@ -7,7 +7,8 @@ import { ownContributions } from '@/lib/contributions'
 import { creditsFor } from '@/lib/credits'
 import { getAlbum, getAlbumAssets, ImmichApiError, ImmichAsset } from '@/lib/immich'
 import { cameraName } from '@/lib/meta'
-import { recordAssets } from '@/lib/sync'
+import { isShown, recordAssets } from '@/lib/sync'
+import { videoInfo } from '@/lib/videos'
 
 export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params
@@ -35,12 +36,13 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
       return NextResponse.json({ error: 'immich_unavailable', status }, { status: 502 })
     }
   }
-  const images = assets.filter((a) => a.type === 'IMAGE')
+  const images = assets.filter(isShown)
   // Hält die Bildliste des Albums aktuell: Grundlage für Stimmen und «neue Bilder».
   recordAssets(album.id, images)
   const visible = visibleAssets(viewer, album.id)
   const by = creditsFor(album.id)
   const dl = downloadable(viewer, Array.from(visible))
+  const videos = videoInfo()
   const own = ownContributions(viewer.userId)
 
   return NextResponse.json(
@@ -53,7 +55,8 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
         date: a.fileCreatedAt,
         name: a.originalFileName,
         by: by(a.id),
-        dl: dl.has(a.id),
+        dl: dl.has(a.id) && !videos.has(a.id),
+        video: videos.get(a.id),
         own: own.has(a.id),
         exif: {
           camera: cameraName(e.make, e.model),

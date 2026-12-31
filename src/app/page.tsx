@@ -15,6 +15,7 @@ interface AlbumRow {
   description: string | null
   description_en: string | null
   asset_count: number
+  video_count: number
   cover_asset_id: string | null
   lottery_public: boolean
   rating_count: number
@@ -66,7 +67,7 @@ export default function HomePage() {
                     {pick(lang, album.title, album.title_en)}
                   </span>
                   <span style={{ display: 'block', marginTop: 6, fontSize: 14, color: '#d5dbe6' }}>
-                    {t.photos(album.asset_count)}
+                    {t.photos(album.asset_count, album.video_count)}
                     {album.rating_count > 0 ? ` · ${t.votes(album.rating_count)}` : ''}
                     {album.description ? ` · ${pick(lang, album.description, album.description_en)}` : ''}
                   </span>

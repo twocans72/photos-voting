@@ -13,6 +13,8 @@ RUN npm run build
 
 FROM node:22-alpine AS runner
 WORKDIR /app
+# Für Videos ohne Aufnahmeort (src/lib/videos.ts)
+RUN apk add --no-cache ffmpeg
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN mkdir -p /data

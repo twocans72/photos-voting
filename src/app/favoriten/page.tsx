@@ -14,6 +14,7 @@ interface FavRow {
   album_title: string
   album_title_en: string | null
   value: number | null
+  video: number
 }
 
 /** Alle Favoriten des Kontos, nach Album gruppiert. Ein Klick öffnet das Bild im Fokus-Modus seines Albums. */
@@ -81,6 +82,7 @@ export default function FavoritesPage() {
                   <Link key={f.asset_id} href={`/album/${albumId}?focus=${f.asset_id}`} className="tile" style={{ aspectRatio: '4 / 3', display: 'block' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={imgUrl(f.asset_id, 'preview')} alt="" loading="lazy" />
+                    {!!f.video && <span className="glass glass-dk tile-play">▶ {t.timelineVideo}</span>}
                     {f.value ? (
                       <span className="glass badge" aria-label={t.names[f.value]}>
                         {EMOJI[f.value]}

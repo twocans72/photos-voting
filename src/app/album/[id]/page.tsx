@@ -242,6 +242,8 @@ export default function AlbumPage() {
   const total = useMemo(() => Object.values(all).reduce((s, c) => s + c[0] + c[1] + c[2] + c[3], 0), [all])
   const focusIndex = focusId ? shown.findIndex((p) => p.id === focusId) : -1
   const canRate = !!album?.open
+  // Videos lassen sich nicht bewerten, nur als Favorit merken
+  const stills = useMemo(() => (photos || []).filter((p) => !p.video), [photos])
   const selection = useSelection(shown, focusIndex >= 0 || kompass || upload)
 
   // Nur der Admin, und nicht, solange er die Website als Gruppe ansieht
@@ -347,7 +349,7 @@ export default function AlbumPage() {
             </button>
           ))}
         </span>
-        {canRate && photos && photos.length > 0 && (
+        {canRate && stills.length > 0 && (
           <button className="pill" aria-label={t.toKompass} title={t.toKompass} onClick={() => setKompass(true)}>
             <IconArrows size={18} />
             <span className="txt wide">{t.kompassShort}</span>
@@ -366,7 +368,7 @@ export default function AlbumPage() {
         <div className="meta">
           {photos && (
             <span>
-              {t.photos(photos.length)} · {t.shapedBy(total)}
+              {t.photos(photos.length, photos.length - stills.length)} · {t.shapedBy(total)}
             </span>
           )}
           {description && <span style={{ color: '#d5dbe6' }}>{description}</span>}
@@ -448,7 +450,7 @@ export default function AlbumPage() {
       )}
 
       {kompass && photos && (
-        <Kompass title={title} photos={photos} mine={mine} favs={favs} onRate={rate} onFav={toggleFav} onClose={() => setKompass(false)} />
+        <Kompass title={title} photos={stills} mine={mine} favs={favs} onRate={rate} onFav={toggleFav} onClose={() => setKompass(false)} />
       )}
 
       <SelectionBar selection={selection} onRemove={manages ? removeFromAlbum : undefined} />

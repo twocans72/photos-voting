@@ -7,6 +7,8 @@ export interface Photo {
   by: string // von wem das Foto ist
   dl: boolean // darf heruntergeladen werden
   own: boolean // selbst hochgeladen
+  /** nur bei Videos; `ready` = lässt sich abspielen */
+  video?: { sec: number | null; ready: boolean }
   exif: {
     camera: string | null
     lens: string | null
@@ -23,6 +25,14 @@ export type Stats = Record<string, Counts>
 
 /** Index = Stufe (0 = unbewertet) */
 export const EMOJI = ['', '🤷', '👍', '🤜🤛', '😍']
+
+/** Dauer eines Videos: 0:07, 12:30, 1:02:03 */
+export function clock(sec: number): string {
+  const two = (n: number) => String(n).padStart(2, '0')
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor(sec / 60) % 60
+  return `${h ? `${h}:${two(m)}` : m}:${two(sec % 60)}`
+}
 
 export function imgUrl(id: string, size: 'thumbnail' | 'preview' = 'thumbnail'): string {
   return `/api/proxy/thumbnail/${id}?size=${size}`

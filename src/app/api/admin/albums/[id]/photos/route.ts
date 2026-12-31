@@ -23,14 +23,14 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
   }
   const rows = db
     .prepare(
-      `SELECT aa.asset_id AS id, c.name AS credit, acc.asset_id IS NOT NULL AS custom, COALESCE(acc.extra, 0) AS extra, con.asset_id IS NOT NULL AS contributed,
+      `SELECT aa.asset_id AS id, c.name AS credit, acc.asset_id IS NOT NULL AS custom, COALESCE(acc.extra, 0) AS extra, con.asset_id IS NOT NULL AS contributed, v.asset_id IS NOT NULL AS video,
         (SELECT GROUP_CONCAT(ag.group_id) FROM asset_groups ag WHERE ag.asset_id = aa.asset_id) AS group_ids,
         (SELECT GROUP_CONCAT(ah.group_id) FROM asset_hidden ah WHERE ah.asset_id = aa.asset_id) AS hidden_ids
        FROM album_assets aa LEFT JOIN asset_credits c ON c.asset_id = aa.asset_id LEFT JOIN asset_access acc ON acc.asset_id = aa.asset_id
-         LEFT JOIN contributions con ON con.asset_id = aa.asset_id
+         LEFT JOIN contributions con ON con.asset_id = aa.asset_id LEFT JOIN asset_video v ON v.asset_id = aa.asset_id
        WHERE aa.album_id = ? ORDER BY aa.rowid`
     )
-    .all(album.id) as { id: string; credit: string | null; custom: number; extra: number; contributed: number; group_ids: string | null; hidden_ids: string | null }[]
+    .all(album.id) as { id: string; credit: string | null; custom: number; extra: number; contributed: number; video: number; group_ids: string | null; hidden_ids: string | null }[]
   const list = (ids: string | null) => (ids || '').split(',').filter(Boolean).map(Number)
   return NextResponse.json({
     stale,
@@ -38,6 +38,7 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
       id: r.id,
       credit: r.credit,
       contributed: !!r.contributed,
+      video: !!r.video,
       rights: r.custom ? { follows: !!r.extra, groups: list(r.group_ids), hidden: list(r.hidden_ids) } : null,
     })),
   })

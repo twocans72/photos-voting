@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
+import { isVideo } from '@/lib/videos'
 import { getUser, ipHash } from '@/lib/users'
 import { assetSql, canSeeAsset, getViewer, openSql } from '@/lib/access'
 
@@ -13,9 +14,10 @@ export async function GET() {
   const viewer = await getViewer()
   const rows = getDb()
     .prepare(
-      `SELECT f.asset_id, f.album_id, COALESCE(NULLIF(a.title_de, ''), a.title) AS album_title, NULLIF(a.title_en, '') AS album_title_en, r.value
+      `SELECT f.asset_id, f.album_id, COALESCE(NULLIF(a.title_de, ''), a.title) AS album_title, NULLIF(a.title_en, '') AS album_title_en, r.value, v.asset_id IS NOT NULL AS video
        FROM favorites f JOIN albums a ON a.id = f.album_id
        LEFT JOIN ratings r ON r.asset_id = f.asset_id AND r.user_id = f.user_id
+       LEFT JOIN asset_video v ON v.asset_id = f.asset_id
        WHERE f.user_id = ? AND ${openSql(viewer)} AND ${assetSql(viewer, 'f.asset_id', 'f.album_id')}
        ORDER BY a.sort_order ASC, f.created_at DESC`
     )
@@ -23,7 +25,7 @@ export async function GET() {
   return NextResponse.json(rows)
 }
 
-/** Favorit setzen oder entfernen. Ein Herz auf einem unbewerteten Bild setzt «Sackstark». */
+/** Favorit setzen oder entfernen. Ein Herz auf einem unbewerteten Bild setzt «Sackstark»; Videos haben keine Stimmen. */
 export async function POST(request: NextRequest) {
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
@@ -41,7 +43,7 @@ export async function POST(request: NextRequest) {
   if (on) {
     db.prepare('INSERT OR IGNORE INTO favorites (user_id, album_id, asset_id, created_at) VALUES (?, ?, ?, ?)').run(user.id, albumId, assetId, now)
     const existing = db.prepare('SELECT value FROM ratings WHERE asset_id = ? AND user_id = ?').get(assetId, user.id) as { value: number } | undefined
-    if (!existing) {
+    if (!existing && !isVideo(assetId)) {
       db.prepare('INSERT INTO ratings (album_id, asset_id, user_id, value, ip_hash, created_at, updated_at) VALUES (?, ?, ?, 4, ?, ?, ?)').run(
         albumId,
         assetId,

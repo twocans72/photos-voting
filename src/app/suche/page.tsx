@@ -93,6 +93,7 @@ export default function SearchPage() {
         const a = data?.albums.find((x) => String(x.id) === value)
         return a ? pick(lang, a.title, a.title_en) + (a.hidden ? ` (${t.searchHidden})` : '') : '…'
       }
+      if (c === 'type') return value === 'video' ? t.videosOnly : value === 'photo' ? t.photosOnly : value
       if (c === 'country') return countryName(value, lang)
       if (c === 'level') return value === '0' ? t.unrated : `${EMOJI[Number(value)] || ''} ${t.names[Number(value)] || value}`
       if (c === 'fav') return t.searchFavValue
@@ -132,6 +133,7 @@ export default function SearchPage() {
     [data, filters.text, answer, lang]
   )
   const result = useMemo(() => search(found.photos, filters, { mine, favs }), [found, filters, mine, favs])
+  const videos = useMemo(() => result.photos.filter((p) => p.video).length, [result])
   const shown = useMemo(() => result.photos.slice(0, limit), [result, limit])
 
   // Weitere Kacheln, sobald das Ende der Liste in die Nähe kommt
@@ -216,7 +218,7 @@ export default function SearchPage() {
           </div>
           <div className="search-side-foot">
             <button className="pill pill-solid" onClick={() => setPanel(false)}>
-              {t.searchShow(result.photos.length)}
+              {t.searchShow(result.photos.length, videos)}
             </button>
           </div>
         </aside>
@@ -224,7 +226,7 @@ export default function SearchPage() {
         <main className="search-main">
           <div className="search-head">
             <h1 className="display">{t.search}</h1>
-            <span role="status">{!data || searching ? t.loading : t.searchHits(result.photos.length) + (found.guess ? ` · ${t.searchGuess}` : '')}</span>
+            <span role="status">{!data || searching ? t.loading : t.photos(result.photos.length, videos) + (found.guess ? ` · ${t.searchGuess}` : '')}</span>
             {selection.possible && (
               <button className="pill search-select" aria-label={t.select} onClick={selection.start}>
                 <IconCheck />

@@ -9,6 +9,7 @@ import { countryName } from '@/lib/countries'
 import { exifLine, imgUrl, Photo } from '@/lib/photo'
 import { changeOwn } from '@/lib/ownPhotos'
 import type { TimelineItem } from '@/lib/immich'
+import { ClickVideo } from '@/components/VideoPlayer'
 import { useDownloads } from '@/components/Downloads'
 import { ZoomPhoto } from '@/components/ZoomPhoto'
 import { IconAlbum, IconCheck, IconClose, IconDownload, IconNext, IconPrev, IconTrash, SiteFooter, SiteHeader } from '@/components/ui'
@@ -526,7 +527,6 @@ function AlbumDialog({ items, onClose, onPick, onRemove }: { items: Item[]; onCl
   return (
     <Dialog title={t.tlAdd} onClose={onClose}>
       <input className="field" autoFocus placeholder={t.tlFindAlbum} aria-label={t.tlFindAlbum} value={find} onChange={(e) => setFind(e.target.value)} />
-      {items.some((p) => p.video) && <p style={{ margin: '12px 0 0', fontSize: 14, color: 'var(--muted)' }}>{t.tlVideos}</p>}
       <div className="tl-albums">
         {failed ? t.timelineFailed : !albums ? t.loading : null}
         {shown.map((a) => {
@@ -642,7 +642,7 @@ function Large({ item, go, onClose, onAsk, quiet }: { item: Item; go: (d: 1 | -1
     <div className="focus" role="dialog" aria-modal="true" aria-label={item.video ? t.timelineVideo : t.timelinePhoto}>
       <button className="scrim" aria-label={t.focusClose} onClick={onClose} />
       {item.video ? (
-        <video key={item.id} className="photo" src={`/api/admin/video/${item.id}`} poster={imgUrl(item.id, 'preview')} controls autoPlay playsInline />
+        <ClickVideo key={item.id} className="photo" src={`/api/admin/video/${item.id}`} poster={imgUrl(item.id, 'preview')} />
       ) : (
         <ZoomPhoto key={item.id} id={item.id} alt="" full go={go} />
       )}
