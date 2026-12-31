@@ -65,7 +65,8 @@ export default function AlbumPage() {
     if (r.status === 404) throw { notFound: true }
     const data = await r.json()
     if (!r.ok) throw { status: data.status || r.status }
-    return (data as Photo[]).sort((a, b) => a.date.localeCompare(b.date))
+    // Neueste zuerst, wie in Suche und Timeline
+    return (data as Photo[]).sort((a, b) => b.date.localeCompare(a.date))
   }, [id])
 
   // Bilder des Albums (einmal pro Album)

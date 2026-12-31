@@ -28,3 +28,4 @@
 - 31.12.2026 — Mehrere Fotos auf einmal herunterladen (Renzo: «können wir die auswahl wie in timeline oben links machen?»). Als Warteschlange einzelner Dateien statt als ZIP (Vorgabe Renzo); die Rechte und die Bereinigung sind dieselben wie beim einzelnen Bild.
 - 31.12.2026 — Die `photos_…`-Alben gehen in den vollständigen Reisealben auf (Renzo: «wir nehmen die unfiltered als basis»): ein Album je Reise, Rea sieht alles, Besucher nur die bisherigen Fotos über «+ Öffentlich». Einmaliges Werkzeug `scripts/merge-album.js` mit Vorschau statt eines Knopfs im Admin; `cover_fallback` hält das bisherige Titelbild für Besucher.
 - 31.12.2026 — Im Album nimmt der Admin gewählte Fotos direkt aus dem Album (Renzo: Pfeil-Symbol in der Leiste), mit «Rückgängig», das keine Mail über neue Fotos auslöst. «Alle auswählen» wird zu «Alle abwählen», sobald alles gewählt ist.
+- 31.12.2026 — Im Album stehen die neuesten Fotos zuerst, wie in Suche und Timeline (Wunsch Renzo).
