@@ -311,6 +311,15 @@ export async function startApp(albums, extraEnv = {}) {
     mails,
     immich,
     migrate,
+    /** Führt ein Skript des Projekts aus; nicht synchron, weil es das nachgestellte Immich hier im Prozess braucht. */
+    script: (name, args) =>
+      new Promise((resolve) => {
+        const p = spawn(process.execPath, [path.join(ROOT, name), ...args], { env })
+        let out = ''
+        p.stdout.on('data', (d) => (out += d))
+        p.stderr.on('data', (d) => (out += d))
+        p.once('close', (code) => resolve({ code, out }))
+      }),
     log: () => log,
     tick: async () => (await fetch(base + '/api/cron/tick', { method: 'POST', headers: { 'x-cron-key': 'test-secret' } })).json(),
     async admin() {

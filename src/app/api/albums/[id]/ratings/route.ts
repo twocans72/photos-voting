@@ -7,7 +7,7 @@ import { cookieOptions, COOKIE_NAMES, getUser, getVisitor, ipHash, randomToken }
 import { contributionsOf, mayContribute } from '@/lib/contributions'
 import { getVotingStatus } from '@/types'
 import { publicLottery } from '@/lib/lottery'
-import { canSeeAsset, findAlbum, getViewer, visibleAssets } from '@/lib/access'
+import { canSeeAsset, findAlbum, getViewer, movedTo, visibleAssets } from '@/lib/access'
 import type { Album } from '@/types'
 
 /** Album-Kopf, eigene Stimmen und Favoriten sowie die Verteilung aller Stimmen. */
@@ -15,7 +15,7 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
   const params = await props.params
   const viewer = await getViewer()
   const album = findAlbum<Album>(viewer, params.id)
-  if (!album) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (!album) return NextResponse.json({ error: 'Not found', moved: movedTo(viewer, params.id) }, { status: 404 })
   const db = getDb()
   const user = await getUser()
   const visitor = await getVisitor()

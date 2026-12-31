@@ -356,5 +356,19 @@ db.exec(`
   );
 `)
 
+// album_moved: Album ist in einem anderen aufgegangen (scripts/merge-album.js), alte Links
+// führen dorthin. Eigene Tabelle, weil der Abgleich das alte Album löscht, sobald es in Immich fehlt.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS album_moved (
+    old_id INTEGER PRIMARY KEY,
+    new_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE
+  );
+`)
+// cover_fallback: Titelbild für alle, die das Titelbild aus Immich nicht sehen dürfen.
+if (!hasColumn('albums', 'cover_fallback')) {
+  db.exec(`ALTER TABLE albums ADD COLUMN cover_fallback TEXT`)
+  console.log('✅ Migrated albums: added cover_fallback column')
+}
+
 console.log('✅ Database migrated:', dbPath)
 db.close()
