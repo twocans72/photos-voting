@@ -98,16 +98,17 @@ test('in Stücken, mit Unterbruch, und danach im Album ohne Ort', async () => {
   await until(() => files().length === 0, 'Zwischenordner nicht geleert')
 
   const seen = (await bob.req(`/api/albums/${album}/assets`)).data.find((p) => p.id === mine.id)
-  assert.deepEqual([seen.by, seen.video.sec, seen.dl], ['Anna', 1, false])
+  assert.deepEqual([seen.by, seen.video.sec, seen.dl], ['Anna', 1, seen.video.ready])
   assert.ok(!(await guest.req(`/api/albums/${album}/assets`)).data.some((p) => p.id === mine.id))
-  // Auch die Person selbst bekommt das Original nie
-  assert.equal((await anna.file(`/api/download/${mine.id}`)).status, 404)
   await app.tick()
   await until(async () => (await info(anna)).mine[0].video.ready, 'nicht abspielbar')
   const played = await bob.file(`/api/video/${mine.id}`)
   assert.equal(played.status, 200)
   assert.ok(data.includes('+78.2200') && !played.data.includes('+78.2200'))
   assert.equal((await guest.file(`/api/video/${mine.id}`)).status, 404)
+  // Auch die Person selbst bekommt das Original nie
+  const own = await anna.file(`/api/download/${mine.id}`)
+  assert.ok(own.status === 200 && own.data.equals(played.data))
 
   // Dieselbe Datei von jemand anderem
   await whole(bob, data)

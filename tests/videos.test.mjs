@@ -129,11 +129,26 @@ test('sobald Immich eine Webfassung hat, läuft auch das HEVC-Video', async () =
   assert.equal(await (await get(anon, HEVC)).text(), 'umgerechnet')
 })
 
-test('Videos lassen sich nicht herunterladen, auch nicht über das Vorschaubild', async () => {
+test('herunterladen: mit Recht, ohne Ort, nie das Original', async () => {
   const seen = await photos(family)
-  assert.equal(seen[PHOTO].dl, true)
-  assert.equal(seen[RAW].dl, false)
-  for (const c of [family, admin]) assert.equal((await c.file(`/api/download/${RAW}`)).status, 404)
+  assert.deepEqual([seen[PHOTO].dl, seen[RAW].dl, seen[SECRET].dl], [true, true, true])
+  assert.equal((await photos(anon))[RAW].dl, false)
+  for (const id of [RAW, SECRET]) for (const q of ['', '?check']) assert.equal((await anon.file(`/api/download/${id}${q}`)).status, 404)
+  for (const c of [family, admin]) {
+    const r = await c.file(`/api/download/${RAW}`)
+    assert.deepEqual([r.status, r.headers.get('content-type'), r.headers.get('content-disposition')], [200, 'video/mp4', `attachment; filename="peduzzi-photos-${RAW.slice(0, 8)}.mp4"`])
+    assert.ok(r.data.equals(fs.readFileSync(path.join(dir, `${RAW}.mp4`))))
+    for (const word of ['+78.2200', 'GEHEIM']) assert.ok(!r.data.includes(word), word)
+  }
+  assert.equal((await family.file(`/api/download/${SECRET}`)).data.toString(), 'nur familie')
+  assert.equal((await family.file(`/api/download/${SECRET}?check`)).status, 204)
+  // Wartet noch auf Immich: weder das Original noch ein Standbild
+  app.db.prepare("UPDATE asset_video SET state = 'waiting' WHERE asset_id = ?").run(SECRET)
+  assert.equal((await photos(family))[SECRET].dl, false)
+  for (const c of [family, admin]) assert.equal((await c.file(`/api/download/${SECRET}`)).status, 404)
+  // Immich gäbe inzwischen das Original heraus
+  app.db.prepare("UPDATE asset_video SET state = 'immich', size = ? WHERE asset_id = ?").run('nur familie'.length, SECRET)
+  assert.equal((await family.file(`/api/download/${SECRET}?check`)).status, 503)
 })
 
 test('Videos: Favorit ja, Stimme nein, und die Suche kennt sie', async () => {

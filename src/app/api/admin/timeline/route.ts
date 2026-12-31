@@ -6,6 +6,7 @@ import { getViewer } from '@/lib/access'
 import { getDb } from '@/lib/db'
 import { addOwnToAlbum, editConfigured, ImmichApiError, removeOwnFromAlbum, restoreOwn, timelineMonth, timelineMonths, trashOwn } from '@/lib/immich'
 import { syncAlbumAssets } from '@/lib/sync'
+import { videoInfo } from '@/lib/videos'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -13,7 +14,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * Timeline des Betreibers direkt aus Immich, auch Bilder ohne Album. Nur für den
  * Admin, und nicht, solange er die Website als Gruppe ansieht.
  * Ohne `month` alle Monate mit Anzahl, sonst die Bilder dieses Monats
- * (`albums`: in welchen Alben der Website es liegt).
+ * (`albums`: in welchen Alben der Website es liegt, `dl`: ob es sich herunterladen lässt;
+ * Videos nur aus Alben, von anderen hat die Website keine Fassung ohne Aufnahmeort).
  */
 export async function GET(request: NextRequest) {
   if (!(await getViewer()).all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -23,7 +25,8 @@ export async function GET(request: NextRequest) {
     const headers = { 'Cache-Control': 'private, no-store' }
     if (!month) return NextResponse.json(await timelineMonths(), { headers })
     const inside = getDb().prepare('SELECT a.id FROM album_assets aa JOIN albums a ON a.id = aa.album_id WHERE aa.asset_id = ? AND a.gone_at IS NULL ORDER BY a.id')
-    return NextResponse.json((await timelineMonth(month)).map((p) => ({ ...p, albums: (inside.all(p.id) as { id: number }[]).map((a) => a.id) })), { headers })
+    const videos = videoInfo()
+    return NextResponse.json((await timelineMonth(month)).map((p) => ({ ...p, dl: !p.video || !!videos.get(p.id)?.ready, albums: (inside.all(p.id) as { id: number }[]).map((a) => a.id) })), { headers })
   } catch (err) {
     console.error('[timeline] Immich antwortet nicht:', err)
     return NextResponse.json({ error: 'immich' }, { status: 502 })

@@ -73,7 +73,7 @@ export function searchable(viewer: Viewer, user: { id: number } | null, visitor:
       date: r.date,
       name: r.name,
       by: by(r.asset_id),
-      dl: dl.has(r.asset_id) && !videos.has(r.asset_id),
+      dl: dl.has(r.asset_id) && videos.get(r.asset_id)?.ready !== false,
       video: videos.get(r.asset_id),
       own: own.has(r.asset_id),
       exif: { camera: r.camera, lens: lensName(r.lens), focal: r.focal, f: r.f, exp: r.exp, iso: r.iso },

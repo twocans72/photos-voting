@@ -30,8 +30,8 @@ after(() => app?.stop())
 test('der Admin sieht alle Monate und Bilder, auch ohne Album, mit dem Tag am Aufnahmeort', async () => {
   assert.deepEqual((await admin.req('/api/admin/timeline')).data, [{ month: '2026-11-01', count: 2 }, { month: '2019-02-01', count: 1 }])
   assert.deepEqual((await admin.req('/api/admin/timeline?month=2026-11-01')).data, [
-    { id: LOOSE, ratio: 0.75, video: false, day: '2026-11-15', albums: [] },
-    { id: IN_ALBUM, ratio: 1.5, video: false, day: '2026-11-14', albums: [island.id] },
+    { id: LOOSE, ratio: 0.75, video: false, day: '2026-11-15', dl: true, albums: [] },
+    { id: IN_ALBUM, ratio: 1.5, video: false, day: '2026-11-14', dl: true, albums: [island.id] },
   ])
   // Archiv, gesperrter Ordner und Papierkorb bleiben draussen
   assert.equal(app.immich.timelineQuery.visibility, 'timeline')
@@ -79,6 +79,12 @@ test('der Admin lädt auch Bilder ohne Album herunter, sonst niemand', async () 
   assert.equal(r.headers.get('content-type'), 'image/jpeg')
   for (const c of [anon, member]) for (const id of [LOOSE, IN_ALBUM]) assert.equal((await c.file(`/api/download/${id}`)).status, 404)
   assert.equal((await admin.file('/api/download/..%2Fusers')).status, 404)
+})
+
+test('Videos ohne Album lassen sich nicht herunterladen', async () => {
+  const get = async (month) => (await admin.req(`/api/admin/timeline?month=${month}`)).data
+  assert.equal((await get('2019-02-01')).find((p) => p.id === FILM).dl, false)
+  assert.ok((await get('2026-11-01')).filter((p) => !p.video).every((p) => p.dl))
 })
 
 test('Löschen heisst Papierkorb, nie endgültig, und lässt sich rückgängig machen', async () => {

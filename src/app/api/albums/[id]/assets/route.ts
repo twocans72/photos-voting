@@ -55,7 +55,7 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
         date: a.fileCreatedAt,
         name: a.originalFileName,
         by: by(a.id),
-        dl: dl.has(a.id) && !videos.has(a.id),
+        dl: dl.has(a.id) && videos.get(a.id)?.ready !== false,
         video: videos.get(a.id),
         own: own.has(a.id),
         exif: {

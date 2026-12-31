@@ -58,7 +58,7 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 
 ## Videos
 
-Videos stehen in Alben, Suche und Favoriten zwischen den Fotos, mit denselben Rechten (`assetSql()`). Antippen öffnet und spielt sie ab, ein Klick ins Bild pausiert. Bewerten lassen sie sich nicht, nur als Favorit merken (Vorgabe Renzo, 31.12.2026); das Herz setzt darum bei Videos keine Stimme, und für die Verlosung zählen sie nicht. Herunterladen und damit auch Auswählen geht noch nicht; aus einem Album nimmt man sie in der Timeline. Logik: `src/lib/videos.ts`, Auslieferung `/api/video/<id>`.
+Videos stehen in Alben, Suche und Favoriten zwischen den Fotos, mit denselben Rechten (`assetSql()`). Antippen öffnet und spielt sie ab, ein Klick ins Bild pausiert. Bewerten lassen sie sich nicht, nur als Favorit merken (Vorgabe Renzo, 31.12.2026); das Herz setzt darum bei Videos keine Stimme, und für die Verlosung zählen sie nicht. Auswählen und herunterladen lassen sie sich, sobald sie abspielbar sind; vorher nimmt man sie in der Timeline aus einem Album. Logik: `src/lib/videos.ts`, Auslieferung `/api/video/<id>`.
 
 - **Nie das Original:** Immich gibt seine Webfassung heraus, und wenn es keine gibt, das Original samt Aufnahmeort. Die Website vergleicht darum bei jedem Abruf die Dateigrösse mit der des Originals und verweigert dieses.
 - **Eigene Kopie:** Ist das Original schon H.264, legt der Takt mit ffmpeg eine Kopie nur mit Bild und Ton an, ohne Neuberechnung, im Ordner `videos` neben der Datenbank. Der Ordner ist wegwerfbar, Fehlendes entsteht beim nächsten Takt neu. Er braucht etwa so viel Platz wie diese Originale.
@@ -83,6 +83,8 @@ Mitglieder laden im Album über «Fotos und Videos hinzufügen» hoch, wenn ihre
 ## Herunterladen
 
 Pro Gruppe einschaltbar (Admin, Gruppen, `groups.can_download`), nie für «Öffentlich». `IMMICH_API_KEY` braucht dafür `asset.download`. Eigene Beiträge kann jede Person herunterladen. `src/lib/strip.ts` entfernt Standort, Kameradaten und Kommentare, ohne das Bild neu zu rechnen; von HEIC und anderen Formaten gibt es das JPEG aus Immich. Mehrere Bilder lädt der Browser nacheinander als einzelne Dateien (`src/components/Downloads.tsx`, zwei gleichzeitig); beim ersten Mal fragt er, ob die Website mehrere Dateien laden darf. In Alben und Suche wählt das Häkchen oben links, am Handy der Knopf «Auswählen»; beides sieht nur, wer herunterladen darf. Der Admin lädt so auch aus der Timeline. Eine Datei, die sich nicht bereinigen lässt, geht nicht hinaus.
+
+Von Videos gibt es dieselbe Fassung wie beim Abspielen, also höchstens 1080p ohne Aufnahmeort, nie das Original, auch nicht für die eigene Person oder den Admin. Der Browser lädt sie selbst und nicht über die Seite, weil sie fürs Handy zu gross wären; die Warteschlange fragt vorher mit `?check` nach und zählt den Start. Next streicht bei solchen Antworten die `Content-Length`, darum zeigt der Browser keine Prozente. In der Timeline geht es nur bei Videos, die in einem Album liegen: Von den anderen hat die Website keine bereinigte Fassung.
 
 ## Tests
 
