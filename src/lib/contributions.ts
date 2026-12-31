@@ -1,8 +1,9 @@
 import { getDb } from './db'
-import { addToAlbum, guestUserId, ImmichApiError, ImmichAsset, restoreAsset, shareWithGuests, trashAsset, uploadAsset, uploadConfigured } from './immich'
+import { addToAlbum, DiskFile, guestUserId, ImmichApiError, ImmichAsset, restoreAsset, shareWithGuests, trashAsset, uploadAsset, uploadConfigured } from './immich'
 import { getSetting, setSetting } from './settings'
 import { syncAlbumAssets } from './sync'
 import type { User } from './users'
+import { videoInfo } from './videos'
 
 // Beiträge: Fotos, die Mitglieder über die Website hochladen. Wer sie sieht,
 // steht immer ausdrücklich am Bild (asset_access), nie «wie Album».
@@ -15,6 +16,8 @@ export interface Contribution {
   groups: number[]
   /** false = der Admin hat es auf «wie Album» gestellt */
   custom: boolean
+  /** nur bei Videos: gibt es schon etwas zum Abspielen? */
+  video?: { ready: boolean }
 }
 
 export interface Choice {
@@ -87,6 +90,15 @@ export function contributionsOf(userId: number, albumId?: number): Contribution[
   return rows.map((r) => ({ id: r.id, custom: !!r.custom, groups: (r.group_ids || '').split(',').filter(Boolean).map(Number) }))
 }
 
+/** Dasselbe für den Dialog, mit dem Stand der Videos. */
+export function contributionsWithVideos(userId: number, albumId: number): Contribution[] {
+  const videos = videoInfo()
+  return contributionsOf(userId, albumId).map((c) => {
+    const v = videos.get(c.id)
+    return v ? { ...c, video: { ready: v.ready } } : c
+  })
+}
+
 export function ownContributions(userId: number | null): Set<string> {
   return userId === null ? new Set() : new Set(contributionsOf(userId).map((c) => c.id))
 }
@@ -104,7 +116,7 @@ export function setVisibility(assetId: string, groups: number[]): void {
 function forget(assetId: string): void {
   const db = getDb()
   db.transaction(() => {
-    for (const table of ['album_assets', 'asset_access', 'asset_credits', 'ratings', 'favorites', 'contributions', 'asset_meta']) {
+    for (const table of ['album_assets', 'asset_access', 'asset_credits', 'ratings', 'favorites', 'contributions', 'asset_meta', 'asset_video']) {
       db.prepare(`DELETE FROM ${table} WHERE asset_id = ?`).run(assetId)
     }
   })()
@@ -143,26 +155,33 @@ export function detectType(b: Buffer): { mime: string; ext: string } | null {
 
 export type UploadError = 'type' | 'taken' | 'immich'
 
+/** Lädt ein Bild in ein Album. */
+export async function contribute(user: User, album: { id: number; immich_id: string }, file: Buffer, filename: string, date: Date, groups: number[]): Promise<{ id: string } | { error: UploadError }> {
+  const type = detectType(file)
+  return type ? place(user, album, new Blob([new Uint8Array(file)], { type: type.mime }), type.ext, filename, date, groups) : { error: 'type' }
+}
+
 /**
- * Lädt ein Bild in ein Album. Rechte und Name stehen in der Datenbank, bevor das
+ * Gibt eine geprüfte Datei an Immich weiter und legt sie ins Album. Rechte und Name stehen in der Datenbank, bevor das
  * Bild im Immich-Album liegt: Ein gleichzeitiger Abgleich zeigt es nie zu vielen.
  */
-export async function contribute(
+export async function place(
   user: User,
   album: { id: number; immich_id: string },
-  file: Buffer,
+  file: Blob | DiskFile,
+  ext: string,
   filename: string,
   date: Date,
-  groups: number[]
+  groups: number[],
+  /** nur bei Videos: Dauer in Millisekunden */
+  duration?: number
 ): Promise<{ id: string } | { error: UploadError }> {
-  const type = detectType(file)
-  if (!type) return { error: 'type' }
   const db = getDb()
-  const stem = filename.replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N} ._()-]/gu, '_').trim().slice(0, 100) || 'Foto'
+  const stem = filename.replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N} ._()-]/gu, '_').trim().slice(0, 100) || (duration === undefined ? 'Foto' : 'Video')
   let fresh: string | null = null
   try {
     setSetting('guest_user_id', await guestUserId())
-    const up = await uploadAsset(file, type.mime, `${stem}.${type.ext}`, date)
+    const up = await uploadAsset(file, `${stem}.${ext}`, date)
     const known = db.prepare('SELECT user_id FROM contributions WHERE asset_id = ?').get(up.id) as { user_id: number | null } | undefined
     if (known && known.user_id !== user.id) return { error: 'taken' }
     if (!known) {
@@ -173,6 +192,8 @@ export async function contribute(
       db.prepare('INSERT INTO asset_credits (asset_id, name) VALUES (?, ?) ON CONFLICT(asset_id) DO UPDATE SET name = excluded.name').run(up.id, user.name)
     }
     setVisibility(up.id, groups)
+    // Vor dem Album: Ein Video, das als Foto gälte, liesse sich samt Aufnahmeort herunterladen
+    if (duration !== undefined) db.prepare('INSERT OR IGNORE INTO asset_video (asset_id, duration) VALUES (?, ?)').run(up.id, duration)
     await addToAlbum(album.immich_id, up.id).catch(async (err) => {
       if (!(err instanceof ImmichApiError) || err.status >= 500) throw err
       await shareWithGuests(album.immich_id)

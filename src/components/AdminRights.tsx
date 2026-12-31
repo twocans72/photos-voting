@@ -93,7 +93,7 @@ export function AlbumGroups({ albumId, visible, onSaved }: { albumId: string; vi
       </p>
       {own.length > 0 && (
         <div className="mt-5">
-          <p className="text-text-muted text-xs uppercase tracking-widest mb-3">Wer darf Fotos beitragen?</p>
+          <p className="text-text-muted text-xs uppercase tracking-widest mb-3">Wer darf Fotos und Videos beitragen?</p>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             {own.map((g) => (
               <label key={g.id} className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
@@ -104,7 +104,7 @@ export function AlbumGroups({ albumId, visible, onSaved }: { albumId: string; vi
           </div>
           <p className={`text-xs mt-3 ${uploadReady ? 'text-text-muted' : 'text-yellow-400'}`}>
             {uploadReady
-              ? 'Mitglieder sehen im Album «Fotos hinzufügen» und legen selbst fest, wer ihre Fotos sieht. Du siehst immer alle.'
+              ? 'Mitglieder sehen im Album «Fotos und Videos hinzufügen» und legen selbst fest, wer ihre Beiträge sieht. Du siehst immer alle.'
               : 'Das Hochladen ist noch nicht eingerichtet: Auf dem Server fehlt IMMICH_UPLOAD_API_KEY.'}
           </p>
         </div>

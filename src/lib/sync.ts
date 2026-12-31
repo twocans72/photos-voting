@@ -8,6 +8,7 @@ import { digestMail, DigestItem, mailConfigured, sendMail } from './mail'
 import { assetSql, countSql, coverSql, Viewer, viewerFor } from './access'
 import { getSetting, setSetting } from './settings'
 import { noteVideos, prepareVideos } from './videos'
+import { handOver } from './videoUploads'
 
 const MIN = 60 * 1000
 const QUIET_PERIOD = 60 * MIN // so lange muss Ruhe sein, bevor Neues verschickt wird
@@ -218,6 +219,7 @@ export async function runTick(): Promise<{ albums: number; digest: string } | { 
       console.error('[suche] Bilddaten konnten nicht gelesen werden:', err)
     }
     const digest = await maybeSendDigest()
+    void handOver().catch((err) => console.error('[video] Weitergabe an Immich fehlgeschlagen:', err))
     // Kann beim ersten Mal lange dauern, der Takt wartet nicht darauf
     void prepareVideos().catch((err) => console.error('[video] Vorbereiten fehlgeschlagen:', err))
     return { albums, digest }

@@ -96,11 +96,16 @@ function fakeImmich(albums) {
       }
       if (req.url === '/api/assets' && req.method === 'POST') {
         if (!guest) return refuse(403)
+        if (im.failUpload) return refuse(500)
         const form = await new Response(raw, { headers: { 'content-type': req.headers['content-type'] } }).formData()
         const data = Buffer.from(await form.get('assetData').arrayBuffer())
         for (const [id, a] of im.guest) if (a.data.equals(data)) return json({ id, status: 'duplicate' })
         const id = uuid(im.next++)
         im.guest.set(id, { data, name: form.get('filename'), date: form.get('fileCreatedAt'), trashed: false })
+        if (/\.(mp4|mov)$/.test(form.get('filename'))) {
+          im.meta.set(id, { type: 'VIDEO', duration: 1000, exifInfo: { fileSizeInByte: data.length } })
+          im.films.set(id, data)
+        }
         res.statusCode = 201
         return json({ id, status: 'created' })
       }

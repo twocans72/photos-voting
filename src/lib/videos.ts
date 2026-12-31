@@ -27,7 +27,9 @@ interface Row {
 }
 
 const run = promisify(execFile)
-const DIR = path.join(path.dirname(process.env.DATABASE_PATH || path.join(process.cwd(), 'data', 'voting.db')), 'videos')
+/** Ordner neben der Datenbank */
+export const dataDir = (name: string) => path.join(path.dirname(process.env.DATABASE_PATH || path.join(process.cwd(), 'data', 'voting.db')), name)
+const DIR = dataDir('videos')
 const copyPath = (id: string) => path.join(DIR, `${id}.mp4`)
 
 /** Merkt sich, welche Bilder eines Albums Videos sind. */
@@ -57,12 +59,39 @@ function fullSize(res: Response): number | null {
 
 /** Läuft die Datei in jedem Browser? Als MP4 gelesen und nur von der Platte, damit sie auf nichts anderes verweisen kann. */
 const INPUT = ['-protocol_whitelist', 'file', '-f', 'mov']
+interface Stream {
+  codec_type: string
+  codec_name?: string
+  pix_fmt?: string
+  width?: number
+  height?: number
+  disposition?: { attached_pic?: number }
+}
+async function probe(file: string): Promise<{ streams: Stream[]; duration: number }> {
+  const show = 'stream=codec_type,codec_name,pix_fmt,width,height:stream_disposition=attached_pic:format=duration'
+  const { stdout } = await run('ffprobe', ['-v', 'error', ...INPUT, '-show_entries', show, '-of', 'json', file], { timeout: 60_000 })
+  const data = JSON.parse(stdout)
+  return { streams: data.streams || [], duration: Math.round(Number(data.format?.duration) * 1000) || 0 }
+}
+
+/** Dauer in Millisekunden, oder null, wenn die Datei kein Video mit bewegtem Bild ist. */
+export async function videoLength(file: string): Promise<number | null> {
+  try {
+    const { streams, duration } = await probe(file)
+    return duration > 0 && streams.some((s) => s.codec_type === 'video' && !s.disposition?.attached_pic) ? duration : null
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw err
+    return null
+  }
+}
+
 async function playable(file: string): Promise<boolean> {
   try {
-    const { stdout } = await run('ffprobe', ['-v', 'error', ...INPUT, '-show_entries', 'stream=codec_type,codec_name,pix_fmt', '-of', 'json', file], { timeout: 60_000 })
-    const streams = (JSON.parse(stdout).streams || []) as { codec_type: string; codec_name?: string; pix_fmt?: string }[]
+    const { streams } = await probe(file)
     const picture = streams.find((s) => s.codec_type === 'video')
     const sound = streams.find((s) => s.codec_type === 'audio')
+    // Über 1080p rechnet Immich selbst um; bei frisch hochgeladenen Videos ist es nur noch nicht so weit
+    if (Math.min(picture?.width || 0, picture?.height || 0) > 1080) return false
     return picture?.codec_name === 'h264' && /^yuvj?420p$/.test(picture.pix_fmt || '') && (!sound || ['aac', 'mp3'].includes(sound.codec_name || ''))
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw err // ffprobe fehlt: das sagt nichts über die Datei

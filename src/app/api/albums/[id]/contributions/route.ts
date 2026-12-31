@@ -3,9 +3,11 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { findAlbum, viewerFor } from '@/lib/access'
-import { choices, contribute, contributionsOf, MAX_BYTES, MAX_PER_DAY, mayContribute, withOwn } from '@/lib/contributions'
+import { choices, contribute, contributionsWithVideos, MAX_BYTES, MAX_PER_DAY, mayContribute, withOwn } from '@/lib/contributions'
 import { getDb } from '@/lib/db'
+import { readBody } from '@/lib/readBody'
 import { getUser } from '@/lib/users'
+import { MAX_VIDEO_BYTES, uploadsOf } from '@/lib/videoUploads'
 
 type AlbumRow = { id: number; immich_id: string }
 
@@ -21,7 +23,9 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
     allowed: mayContribute(user.email, album.id),
     maxBytes: MAX_BYTES,
     choices: choices(user.email, album.id),
-    mine: contributionsOf(user.id, album.id),
+    maxVideoBytes: MAX_VIDEO_BYTES,
+    mine: contributionsWithVideos(user.id, album.id),
+    uploads: uploadsOf(user.id, album.id),
   })
 }
 
@@ -35,23 +39,6 @@ async function slot(): Promise<() => void> {
     const next = waiting.shift()
     if (next) next()
     else active--
-  }
-}
-
-async function readBody(request: NextRequest): Promise<Buffer | null> {
-  if (Number(request.headers.get('content-length')) > MAX_BYTES || !request.body) return null
-  const chunks: Uint8Array[] = []
-  let size = 0
-  const reader = request.body.getReader()
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) return Buffer.concat(chunks)
-    size += value.length
-    if (size > MAX_BYTES) {
-      await reader.cancel()
-      return null
-    }
-    chunks.push(value)
   }
 }
 
@@ -82,7 +69,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   const date = ms > 0 && ms < Date.now() + 24 * 60 * 60 * 1000 ? new Date(ms) : new Date()
   const release = await slot()
   try {
-    const file = await readBody(request)
+    const file = await readBody(request, MAX_BYTES)
     if (!file) return fail('too_big', 413)
     const result = await contribute(user, album, file, query.get('name') || '', date, groups)
     if ('error' in result) return fail(result.error, result.error === 'type' ? 415 : result.error === 'taken' ? 409 : 502)
