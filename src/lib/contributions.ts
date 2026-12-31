@@ -53,18 +53,18 @@ export function mayContribute(email: string, albumId: number): boolean {
 
 /**
  * Für wen die Person Bilder in diesem Album freigeben kann. Ihre eigenen Gruppen im Album
- * (`own`) sehen sie immer, alle anderen Gruppen und «Öffentlich» kann sie dazunehmen,
- * auch wenn sie nicht am Album stehen (Vorgabe Renzo, 31.12.2026).
+ * (`own`) sehen sie immer, die anderen Gruppen des Albums kann sie dazunehmen, und
+ * «Öffentlich» auch dann, wenn das Album es nicht ist (Vorgabe Renzo, 31.12.2026).
  */
 export function choices(email: string, albumId: number): Choice[] {
   return getDb()
     .prepare(
       `SELECT g.id, g.name, g.is_public, (g.is_public = 0
-         AND EXISTS (SELECT 1 FROM album_groups ag WHERE ag.album_id = ? AND ag.group_id = g.id)
          AND EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.email = ?)) AS own
-       FROM groups g ORDER BY own DESC, g.is_public, g.name COLLATE NOCASE`
+       FROM groups g WHERE g.is_public = 1 OR EXISTS (SELECT 1 FROM album_groups ag WHERE ag.album_id = ? AND ag.group_id = g.id)
+       ORDER BY own DESC, g.is_public, g.name COLLATE NOCASE`
     )
-    .all(albumId, email) as Choice[]
+    .all(email, albumId) as Choice[]
 }
 
 /** Gewählte Gruppen samt den eigenen, oder null, wenn etwas davon nicht zur Wahl steht. */

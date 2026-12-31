@@ -70,12 +70,18 @@ test('hochladen darf nur, wer es im Admin bekommen hat', async () => {
   assert.equal(app.immich.guest.size, 0)
 })
 
-test('die eigene Gruppe ist fest dabei, alle anderen Gruppen und «Öffentlich» stehen zur Wahl', async () => {
+test('die eigene Gruppe ist fest dabei, die anderen Gruppen am Album und immer «Öffentlich» stehen zur Wahl', async () => {
   assert.equal((await up(anna, null)).data.error, 'visibility_missing')
   assert.equal((await up(anna, 9999)).data.error, 'visibility_invalid')
   assert.equal((await up(anna, 'x')).data.error, 'visibility_invalid')
   const info = (await anna.req(`/api/albums/${svalbard}/contributions`)).data
   assert.deepEqual(info.choices.map((c) => [c.id, c.own]), [[trav, 1], [fam, 0], [pub, 0]])
+  // Gruppen ohne Zugriff aufs Album erscheinen nicht; «Öffentlich» bleibt, auch wenn das Album es nicht ist
+  const far = (await admin.req('/api/admin/groups', 'POST', { name: 'Verein' })).data.id
+  await admin.req(`/api/admin/albums/${svalbard}/groups`, 'PUT', { groupIds: [fam, trav], contributeIds: [trav] })
+  assert.deepEqual((await anna.req(`/api/albums/${svalbard}/contributions`)).data.choices.map((c) => c.id), [trav, fam, pub])
+  assert.equal((await up(anna, far)).data.error, 'visibility_invalid')
+  await admin.req(`/api/admin/albums/${svalbard}/groups`, 'PUT', { groupIds: [pub, fam, trav], contributeIds: [trav] })
   assert.equal(app.immich.guest.size, 0)
 })
 
