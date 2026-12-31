@@ -21,6 +21,8 @@ export interface Choice {
   id: number
   name: string
   is_public: number
+  /** eigene Gruppe in diesem Album: sieht die Beiträge immer */
+  own: number
 }
 
 export function cleanName(input: unknown): string {
@@ -49,15 +51,27 @@ export function mayContribute(email: string, albumId: number): boolean {
   )
 }
 
-/** Für wen die Person Bilder in diesem Album freigeben kann: Gruppen des Albums, in denen sie selbst ist. */
+/**
+ * Für wen die Person Bilder in diesem Album freigeben kann. Ihre eigenen Gruppen im Album
+ * (`own`) sehen sie immer, alle anderen Gruppen und «Öffentlich» kann sie dazunehmen,
+ * auch wenn sie nicht am Album stehen (Vorgabe Renzo, 31.12.2026).
+ */
 export function choices(email: string, albumId: number): Choice[] {
   return getDb()
     .prepare(
-      `SELECT g.id, g.name, g.is_public FROM album_groups ag JOIN groups g ON g.id = ag.group_id
-       WHERE ag.album_id = ? AND (g.is_public = 1 OR EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.email = ?))
-       ORDER BY g.is_public DESC, g.name COLLATE NOCASE`
+      `SELECT g.id, g.name, g.is_public, (g.is_public = 0
+         AND EXISTS (SELECT 1 FROM album_groups ag WHERE ag.album_id = ? AND ag.group_id = g.id)
+         AND EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.email = ?)) AS own
+       FROM groups g ORDER BY own DESC, g.is_public, g.name COLLATE NOCASE`
     )
     .all(albumId, email) as Choice[]
+}
+
+/** Gewählte Gruppen samt den eigenen, oder null, wenn etwas davon nicht zur Wahl steht. */
+export function withOwn(wanted: unknown[], offered: Choice[], keep: number[] = []): number[] | null {
+  const allowed = new Set([...keep, ...offered.map((c) => c.id)])
+  if (!wanted.every((g): g is number => typeof g === 'number' && allowed.has(g))) return null
+  return Array.from(new Set([...offered.filter((c) => c.own).map((c) => c.id), ...wanted]))
 }
 
 /** Eigene Beiträge, auf Wunsch nur die eines Albums. */

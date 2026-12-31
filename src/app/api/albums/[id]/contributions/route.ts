@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { findAlbum, viewerFor } from '@/lib/access'
-import { choices, contribute, contributionsOf, MAX_BYTES, MAX_PER_DAY, mayContribute } from '@/lib/contributions'
+import { choices, contribute, contributionsOf, MAX_BYTES, MAX_PER_DAY, mayContribute, withOwn } from '@/lib/contributions'
 import { getDb } from '@/lib/db'
 import { getUser } from '@/lib/users'
 
@@ -57,7 +57,7 @@ async function readBody(request: NextRequest): Promise<Buffer | null> {
 
 /**
  * Ein Bild hochladen; die Datei ist der Inhalt der Anfrage.
- * `groups`: Gruppen-IDs mit Komma, leer = nur die Person selbst. Pflicht, damit nichts aus Versehen öffentlich wird.
+ * `groups`: Gruppen-IDs mit Komma, zusätzlich zu den eigenen Gruppen im Album. Pflicht, auch wenn leer.
  */
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params
@@ -72,9 +72,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   const query = request.nextUrl.searchParams
   const wanted = query.get('groups')
   if (wanted === null) return fail('visibility_missing', 400)
-  const allowed = new Set(choices(user.email, album.id).map((c) => c.id))
-  const groups = Array.from(new Set(wanted.split(',').filter(Boolean).map(Number)))
-  if (!groups.every((g) => allowed.has(g))) return fail('visibility_invalid', 400)
+  const groups = withOwn(wanted.split(',').filter(Boolean).map(Number), choices(user.email, album.id))
+  if (!groups) return fail('visibility_invalid', 400)
 
   const today = getDb().prepare('SELECT COUNT(*) AS n FROM contributions WHERE user_id = ? AND created_at > ?').get(user.id, Date.now() - 24 * 60 * 60 * 1000) as { n: number }
   if (today.n >= MAX_PER_DAY) return fail('too_many', 429)

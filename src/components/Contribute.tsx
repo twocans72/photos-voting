@@ -5,7 +5,7 @@ import { useLang } from '@/lib/LanguageContext'
 import { imgUrl, retryImage } from '@/lib/photo'
 import type { T } from '@/lib/i18n'
 import type { Choice, Contribution } from '@/lib/contributions'
-import { IconClose } from './ui'
+import { IconCheck, IconClose } from './ui'
 
 interface Info {
   name: string | null
@@ -30,16 +30,19 @@ const PARALLEL = 2
 const keyOf = (groups: number[]) => [...groups].sort((a, b) => a - b).join(',') || 'me'
 const fromKey = (key: string) => (key === 'me' ? [] : key.split(',').map(Number))
 
-/** Sichtbarkeiten fürs Auswahlmenü an einem einzelnen Bild. */
+const ownIds = (choices: Choice[]) => choices.filter((c) => c.own).map((c) => c.id)
+
+/** Sichtbarkeiten fürs Auswahlmenü an einem einzelnen Bild: die eigenen Gruppen, allein oder mit einer weiteren. */
 function options(choices: Choice[], current: number[] | null, t: T): { key: string; label: string }[] {
-  const groups = choices.filter((c) => !c.is_public)
-  const name = (c: Choice) => (c.is_public ? t.visPublic : c.name)
-  const list = choices.map((c) => ({ key: keyOf([c.id]), label: name(c) }))
-  if (groups.length > 1) list.push({ key: keyOf(groups.map((g) => g.id)), label: groups.map((g) => g.name).join(' + ') })
-  list.push({ key: 'me', label: t.visMe })
-  if (current && !list.some((o) => o.key === keyOf(current))) {
-    list.push({ key: keyOf(current), label: current.map((id) => choices.find((c) => c.id === id)).map((c) => (c ? name(c) : t.visOther)).join(' + ') })
-  }
+  const own = ownIds(choices)
+  const label = (ids: number[]) =>
+    ids
+      .map((id) => choices.find((c) => c.id === id))
+      .map((c) => (c ? (c.is_public ? t.visPublic : c.name) : t.visOther))
+      .join(' + ')
+  const list = [own, ...choices.filter((c) => !c.own).map((c) => [...own, c.id])].map((ids) => ({ key: keyOf(ids), label: label(ids) }))
+  // «Nur ich» gibt es nur noch an älteren Beiträgen
+  if (current && !list.some((o) => o.key === keyOf(current))) list.push({ key: keyOf(current), label: current.length ? label(current) : t.visMe })
   return list
 }
 
@@ -51,7 +54,7 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
   const [error, setError] = useState<string | null>(null)
   const [items, setItems] = useState<Item[]>([])
   const [name, setName] = useState('')
-  const [groups, setGroups] = useState<number[] | null>(null)
+  const [extra, setExtra] = useState<number[]>([]) // zusätzlich zu den eigenen Gruppen
   const [busy, setBusy] = useState(false)
   const next = useRef(1)
   const box = useRef<HTMLDivElement>(null)
@@ -139,7 +142,8 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
     })
 
   const start = async () => {
-    if (!groups) return
+    if (!info) return
+    const groups = [...ownIds(info.choices), ...extra]
     setError(null)
     setBusy(true)
     try {
@@ -178,24 +182,16 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
     onChanged()
   }
 
-  const toggle = (c: Choice | null) =>
-    setGroups((cur) => {
-      if (!c) return []
-      if (c.is_public) return [c.id]
-      const pub = info?.choices.find((x) => x.is_public)?.id
-      const kept = (cur || []).filter((g) => g !== pub)
-      const now = kept.includes(c.id) ? kept.filter((g) => g !== c.id) : [...kept, c.id]
-      return now.length ? now : null // die letzte Gruppe abgewählt: wieder offen, nicht «nur ich»
-    })
+  const toggle = (id: number) => setExtra((cur) => (cur.includes(id) ? cur.filter((g) => g !== id) : [...cur, id]))
 
   const done = items.filter((i) => i.state === 'done').length
   const failed = items.filter((i) => i.state === 'failed').length
   const open = items.filter((i) => i.state === 'ready').length
   const retry = items.some((i) => i.state === 'failed' && i.error !== 'too_big' && i.error !== 'type')
-  const isPublic = !!info?.choices.some((c) => c.is_public && groups?.includes(c.id))
+  const isPublic = !!info?.choices.some((c) => c.is_public && extra.includes(c.id))
   const problem = (code?: string) =>
     ({ too_big: t.upTooBig, type: t.upWrongType, taken: t.upTaken, too_many: t.upTooMany, offline: t.upOffline, unauthorized: t.notSignedIn })[code || ''] || t.upFailed
-  const missing = !name.trim() ? t.upNeedName : !groups ? t.upNeedVisibility : null
+  const missing = !name.trim() ? t.upNeedName : null
   const all = useMemo(() => (info ? options(info.choices, null, t) : []), [info, t])
 
   return (
@@ -273,17 +269,29 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
                 <fieldset disabled={busy}>
                   <legend>{t.upWho}</legend>
                   <div className="up-choices">
-                    {info.choices.map((c) => (
-                      <button key={c.id} type="button" className="pill" aria-pressed={!!groups?.includes(c.id)} onClick={() => toggle(c)}>
-                        {c.is_public ? t.visPublic : c.name}
-                      </button>
-                    ))}
-                    <button type="button" className="pill" aria-pressed={groups?.length === 0} onClick={() => toggle(null)}>
-                      {t.visMe}
-                    </button>
+                    {info.choices
+                      .filter((c) => c.own)
+                      .map((c) => (
+                        <span key={c.id} className="pill own">
+                          <IconCheck /> {c.name}
+                        </span>
+                      ))}
+                  </div>
+                  <p className="up-note">{t.upWhoOwn}</p>
+                  <p className="up-also" id="up-also">
+                    {t.upWhoAlso}
+                  </p>
+                  <div className="up-choices" role="group" aria-labelledby="up-also">
+                    {info.choices
+                      .filter((c) => !c.own)
+                      .map((c) => (
+                        <button key={c.id} type="button" className="pill" aria-pressed={extra.includes(c.id)} onClick={() => toggle(c.id)}>
+                          {c.is_public ? t.visPublic : c.name}
+                        </button>
+                      ))}
                   </div>
                   <p className="up-note" role="status">
-                    {!groups ? t.upWhoOpen : isPublic ? t.upWhoPublic : groups.length === 0 ? t.upWhoMe : t.upWhoGroups}
+                    {isPublic ? t.upWhoPublic : t.upWhoGroups}
                   </p>
                 </fieldset>
 

@@ -70,12 +70,12 @@ test('hochladen darf nur, wer es im Admin bekommen hat', async () => {
   assert.equal(app.immich.guest.size, 0)
 })
 
-test('ohne Wahl der Sichtbarkeit geht nichts, und fremde Gruppen sind nicht wählbar', async () => {
+test('die eigene Gruppe ist fest dabei, alle anderen Gruppen und «Öffentlich» stehen zur Wahl', async () => {
   assert.equal((await up(anna, null)).data.error, 'visibility_missing')
-  assert.equal((await up(anna, fam)).data.error, 'visibility_invalid')
+  assert.equal((await up(anna, 9999)).data.error, 'visibility_invalid')
   assert.equal((await up(anna, 'x')).data.error, 'visibility_invalid')
   const info = (await anna.req(`/api/albums/${svalbard}/contributions`)).data
-  assert.deepEqual(info.choices.map((c) => c.id), [pub, trav])
+  assert.deepEqual(info.choices.map((c) => [c.id, c.own]), [[trav, 1], [fam, 0], [pub, 0]])
   assert.equal(app.immich.guest.size, 0)
 })
 
@@ -83,7 +83,8 @@ test('jede Wahl zeigt das Foto sofort genau den richtigen Leuten', async () => {
   for (const [groups, who] of [
     [`${pub}`, { anon: true, family: true, bob: true }],
     [`${trav}`, { anon: false, family: false, bob: true }],
-    ['', { anon: false, family: false, bob: false }],
+    [`${fam}`, { anon: false, family: true, bob: true }],
+    ['', { anon: false, family: false, bob: true }],
   ]) {
     const r = await up(anna, groups)
     assert.equal(r.status, 200)
@@ -120,7 +121,9 @@ test('eigene Fotos ändern und löschen, fremde nie', async () => {
   assert.equal((await bob.req(`/api/contributions/${id}`, 'DELETE')).status, 404)
   assert.equal((await anon.req(`/api/contributions/${id}`, 'DELETE')).status, 404)
   assert.equal((await anna.req(`/api/contributions/${BEAR}`, 'DELETE')).status, 404)
-  assert.equal((await anna.req(`/api/contributions/${id}`, 'PATCH', { groups: [fam] })).status, 400)
+  assert.equal((await anna.req(`/api/contributions/${id}`, 'PATCH', { groups: [9999] })).status, 400)
+  assert.equal((await anna.req(`/api/contributions/${id}`, 'PATCH', { groups: [fam] })).status, 200)
+  assert.equal(await sees(family, id), true)
   assert.equal((await anna.req(`/api/contributions/${id}`, 'PATCH', { groups: [trav] })).status, 200)
   assert.equal(await sees(bob, id), true)
   // Dieselbe Datei von jemand anderem: nicht übernehmen
@@ -226,6 +229,8 @@ test('Name ändern zieht bei den eigenen Fotos mit, ausser der Admin hat einen a
 test('Konto löschen: private Fotos gehen immer, die anderen nach Wahl', async () => {
   const shared = (await up(anna, trav)).data.id
   const secret = (await up(anna, '')).data.id
+  // «Nur ich» gibt es nur noch an älteren Beiträgen
+  app.db.prepare('DELETE FROM asset_groups WHERE asset_id = ?').run(secret)
   assert.equal((await anna.req('/api/account', 'DELETE', {})).status, 200)
   assert.equal(await sees(bob, shared), true)
   assert.equal(await sees(admin, secret), false)

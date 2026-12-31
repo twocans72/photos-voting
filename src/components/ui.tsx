@@ -32,6 +32,7 @@ export const IconArrows = ({ size = 20 }: { size?: number }) => <Stroke size={si
 export const IconFilter = ({ size = 20 }: { size?: number }) => <Stroke size={size} d="M4 5h16l-6 7.5V18l-4 2v-7.5z" />
 export const IconDownload = ({ size = 20 }: { size?: number }) => <Stroke size={size} d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
 export const IconPlus = ({ size = 18 }: { size?: number }) => <Stroke size={size} d="M12 5v14M5 12h14" />
+export const IconMinus = ({ size = 18 }: { size?: number }) => <Stroke size={size} d="M5 12h14" />
 export const IconSearch = ({ size = 20 }: { size?: number }) => <Stroke size={size} d="M11 18a7 7 0 1 0 0-14a7 7 0 0 0 0 14zM16 16l5 5" />
 export const IconUser = ({ size = 20 }: { size?: number }) => <Stroke size={size} d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0" />
 export const IconClose = ({ size = 20 }: { size?: number }) => <Stroke size={size} d="M5 5l14 14M19 5L5 19" />

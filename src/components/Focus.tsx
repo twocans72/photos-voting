@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import Link from 'next/link'
-import { EMOJI, exifLine, imgUrl, Photo, retryImage, Stats } from '@/lib/photo'
+import { EMOJI, exifLine, Photo, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
 import { Heart, IconClose, IconDownload, IconNext, IconPrev } from './ui'
+import { ZoomPhoto } from './ZoomPhoto'
 
 interface Props {
   photos: Photo[]
@@ -25,7 +26,6 @@ interface Props {
 export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRate, onRate, onFav, albumLink }: Props) {
   const { t } = useLang()
   const photo = photos[index]
-  const swipe = useRef<{ x: number; y: number } | null>(null)
 
   const go = (d: number) => setIndex((index + d + photos.length) % photos.length)
 
@@ -60,25 +60,7 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
   return (
     <div className="focus" role="dialog" aria-modal="true" aria-label={t.tileUnrated(index + 1)}>
       <button className="scrim" aria-label={t.focusClose} onClick={onClose} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        key={photo.id}
-        className="photo"
-        src={imgUrl(photo.id, 'preview')}
-        alt={photo.name}
-        width={photo.w}
-        height={photo.h}
-        draggable={false}
-        onError={retryImage}
-        onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
-        onPointerUp={(e) => {
-          const s = swipe.current
-          swipe.current = null
-          if (!s) return
-          const dx = e.clientX - s.x
-          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - s.y) * 1.5) go(dx < 0 ? 1 : -1)
-        }}
-      />
+      <ZoomPhoto key={photo.id} id={photo.id} alt={photo.name} width={photo.w} height={photo.h} full={!!photo.dl} go={go} />
       <div className="bar">
         <button className="glass fround" aria-label={t.prev} onClick={() => go(-1)}>
           <IconPrev />
