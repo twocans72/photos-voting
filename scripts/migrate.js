@@ -342,6 +342,19 @@ if (!hasColumn('asset_access', 'extra')) {
   db.exec(`ALTER TABLE asset_access ADD COLUMN extra INTEGER NOT NULL DEFAULT 0`)
   console.log('✅ Migrated asset_access: added extra column')
 }
+// is_default: Die Gruppe kommt in jedes Album und darf dort beitragen (src/lib/defaults.ts).
+// album_defaults merkt sich, wo das schon geschehen ist.
+if (!hasColumn('groups', 'is_default')) {
+  db.exec(`ALTER TABLE groups ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0`)
+  console.log('✅ Migrated groups: added is_default column')
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS album_defaults (
+    album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    PRIMARY KEY (album_id, group_id)
+  );
+`)
 
 console.log('✅ Database migrated:', dbPath)
 db.close()

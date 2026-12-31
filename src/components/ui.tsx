@@ -36,6 +36,12 @@ export const IconSearch = ({ size = 20 }: { size?: number }) => <Stroke size={si
 export const IconUser = ({ size = 20 }: { size?: number }) => <Stroke size={size} d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0" />
 export const IconClose = ({ size = 20 }: { size?: number }) => <Stroke size={size} d="M5 5l14 14M19 5L5 19" />
 
+export const IconTimeline = ({ size = 20 }: { size?: number }) => <Stroke size={size} d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V7M15.5 3.5V7" />
+export const IconCheck = ({ size = 16 }: { size?: number }) => <Stroke size={size} d="M5 12.5l5 5 9-11" />
+export const IconTrash = ({ size = 22 }: { size?: number }) => <Stroke size={size} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+/** Aufgeschlagenes Fotoalbum */
+export const IconAlbum = ({ size = 22 }: { size?: number }) => <Stroke size={size} d="M12 6.5C10 5 7 4.5 3.5 4.5V18.5C7 18.5 10 19 12 20.5C14 19 17 18.5 20.5 18.5V4.5C17 4.5 14 5 12 6.5V20.5" />
+
 export function LangToggle() {
   const { lang, setLang } = useLang()
   const { user, setUser } = useSession()
@@ -67,7 +73,7 @@ export function LangToggle() {
  */
 export function SiteHeader({ title, children, hideFavLink }: { title?: string; children?: ReactNode; hideFavLink?: boolean }) {
   const { t } = useLang()
-  const { user, ready, openLogin } = useSession()
+  const { user, admin, ready, openLogin } = useSession()
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 70)
@@ -87,6 +93,12 @@ export function SiteHeader({ title, children, hideFavLink }: { title?: string; c
         {title && <span className="display bar-title">{title}</span>}
         <nav className="site-nav">
           {children}
+          {!children && admin && admin.viewAs === null && (
+            <Link className="link nav-search nav-timeline" href="/timeline" aria-label={t.timeline}>
+              <IconTimeline size={18} />
+              <span className="txt">{t.timeline}</span>
+            </Link>
+          )}
           {!children && (
             <Link className="link nav-search" href="/suche" aria-label={t.search}>
               <IconSearch size={18} />

@@ -610,6 +610,13 @@
     min-width: 36px;
     justify-content: center;
   }
+  /* Ein Zeichen mehr in der Leiste (nur Admin): dafür genügt das kleine Logo */
+  .topbar:has(.nav-timeline) .logo-full {
+    display: none;
+  }
+  .topbar:has(.nav-timeline) .logo-mark {
+    display: block;
+  }
 }
 .search {
   display: grid;
@@ -825,6 +832,276 @@
   .f-dates input {
     min-height: 44px;
     font-size: 16px;
+  }
+}
+
+/* ── Timeline ──────────────────────────────────────────────── */
+
+.tl {
+  --row: 200px;
+  padding: 0 56px 60px 4px;
+}
+.tl-month {
+  scroll-margin-top: 64px;
+}
+.tl-month h2 {
+  margin: 0;
+  padding: 22px 16px 10px;
+  font-size: 22px;
+}
+.tl-month h2 span {
+  margin-left: 10px;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+/* Jede Kachel wächst im Verhältnis ihrer Breite, so ist eine Zeile überall gleich hoch */
+.tl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tl-row::after {
+  content: '';
+  flex-grow: 100000;
+}
+.tl-tile {
+  position: relative;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--ground-deep);
+}
+.tl-tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tl-tile:focus-visible {
+  outline-offset: -3px;
+}
+.tl-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tl.selecting .tl-hit {
+  cursor: pointer;
+}
+.tl-hit img {
+  transition: transform 0.12s;
+}
+.tl-tile.on {
+  background: #2d4f7c;
+}
+.tl-tile.on img {
+  transform: scale(0.86);
+}
+/* Häkchen: mit Maus beim Überfahren, sonst sobald eine Auswahl läuft */
+.tl-check {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 13px;
+  background: rgba(18, 16, 30, 0.45);
+  color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.tl-check[aria-pressed='true'] {
+  background: var(--fresh);
+  color: #fff;
+}
+.tl-tile .tl-check {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  opacity: 0;
+}
+.tl-tile .tl-check::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.tl-tile:hover .tl-check,
+.tl-tile .tl-check:focus-visible,
+.tl.selecting .tl-check {
+  opacity: 1;
+}
+@media (hover: none) {
+  .tl:not(.selecting) .tl-tile .tl-check {
+    display: none;
+  }
+}
+.tl-month h2 .tl-check {
+  margin-right: 10px;
+  vertical-align: -5px;
+  border-color: var(--muted);
+}
+.tl-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 32;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  background: var(--ink);
+  color: var(--on-fresh);
+  font-weight: 600;
+}
+.tl-bar button {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 23px;
+  background: none;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.tl-bar button:hover {
+  background: rgba(14, 21, 36, 0.12);
+}
+.tl-bar span {
+  flex: 1;
+}
+.tl-albums {
+  margin: 12px -10px;
+  max-height: min(420px, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tl-albums button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tl-albums button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.tl-albums img,
+.tl-albums i {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--ground-deep);
+}
+.tl-albums small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.toast button {
+  margin-left: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8fc1f5;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tl-day,
+.tl-play {
+  position: absolute;
+  left: 6px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.tl-day {
+  bottom: 6px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.tl-play {
+  left: auto;
+  right: 6px;
+  top: 6px;
+  pointer-events: none;
+}
+.tl-years {
+  position: fixed;
+  right: 8px;
+  top: 72px;
+  bottom: 12px;
+  z-index: 20;
+  width: 48px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+}
+.tl-years button {
+  flex: 1 0 24px;
+  max-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.tl-years button:hover {
+  color: var(--ink);
+}
+.tl-years button[aria-current] {
+  background: var(--ink);
+  color: var(--on-fresh);
+  font-weight: 600;
+}
+.focus video.photo {
+  touch-action: auto;
+}
+@media (max-width: 640px) {
+  .tl {
+    --row: 110px;
+    padding-right: 44px;
+  }
+  .tl-month {
+    scroll-margin-top: 56px;
+  }
+  .tl-month h2 {
+    padding-left: 8px;
+  }
+  .tl-years {
+    right: 0;
+    width: 42px;
   }
 }
 

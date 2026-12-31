@@ -22,6 +22,7 @@ Stand: 28.12.2026 (Suche mit Filtern).
 Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder, Zahlen oder Titelbilder an Besucher gibt, geht über `assetSql()`; neue Seiten und Endpunkte ebenso.
 
 - **Zwei Schalter:** «Sichtbar» (`albums.is_visible`) veröffentlicht ein Album überhaupt, die Gruppen (`album_groups`) legen fest, für wen. Sichtbar ohne Gruppe heisst: nur der Admin.
+- **Standardgruppe** (`groups.is_default`, Admin, Gruppen): Sie kommt in jedes bestehende und neue Album und darf dort beitragen (`src/lib/defaults.ts`). Eingetragen wird jedes Album genau einmal (`album_defaults`); wer sie danach in einem Album abwählt, bekommt sie dort nicht wieder. Abschalten lässt bestehende Alben, wie sie sind.
 - **«Öffentlich»** ist eine feste Gruppe (`groups.is_public = 1`) und meint alle, auch ohne Konto.
 - **Ausnahmen** hängen am Bild. «Zusätzlich sichtbar für» (`asset_groups`) und «Nicht sichtbar für» (`asset_hidden`) speichern nur die Abweichung (`asset_access.extra = 1`): Das Bild folgt sonst weiter dem Album, auch wenn dessen Gruppen später ändern. Bei «Nur ich» und bei Beiträgen (`extra = 0`) gelten allein die `asset_groups`, ohne Eintrag dort sieht es nur der Admin. Ausgenommen wird die Gruppe, nicht die Person: Wer auch in einer anderen berechtigten Gruppe ist, sieht das Bild weiterhin, und was öffentlich ist, sehen alle. Ausnahmen gelten in jedem Album, in dem das Bild liegt. Ein Album erscheint auch bei Leuten, für die nur ein einzelnes Bild darin frei ist.
 - **Mitglieder** (`group_members`) hängen an der E-Mail-Adresse, nicht am Konto; man kann sie vor der ersten Anmeldung eintragen. Dabei geht keine Mail hinaus. Der Einladungslink (`/beitreten?t=…`) nimmt auf, wer sich anmeldet.
@@ -41,6 +42,17 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 - **Freitext** (`POST /api/search`) fragt die Bildsuche von Immich (`/api/search/smart`, Recht `asset.read`), eingegrenzt auf die Alben, die der Betrachter sieht (oder davon die gewählten), und gibt die 60 ähnlichsten erlaubten Fotos zurück. Immich ordnet nur und nennt keine Ähnlichkeit; was davon ein Treffer ist, entscheidet `byText()` im Browser. Immer dabei sind Fotos, bei denen die gesuchten Wörter in Stichwort, Ort, Land, Reise, Kamera oder Name stehen. Dazu kommen ähnliche Fotos ohne Stichworte, aber nur vor dem ersten Foto mit unpassenden Stichworten und nur, bis drei Viertel der sicheren Treffer gefunden sind. Ist kein Wort bekannt, zeigt die Seite die 12 ähnlichsten und sagt das. Gemessen am 28.12.2026 über alle Alben: «Löwe» 19 sichere und 9 ergänzte, davon 9 richtig; «Elefant» 47 und 14, davon 12 richtig. Echte Treffer ohne Stichwort weiter hinten fehlen, dagegen helfen nur mehr Stichworte in Immich. Fällt sie aus, bleiben die wörtlichen Treffer. Grenze: 30 Suchen pro Minute und Anschluss.
 - **Bereinigt** wird beim Ausliefern (`src/lib/search.ts`): die Brennweite am Objektivnamen (`XCD 35-100E@35`) und die Importvermerke `googlephotos…` unter den Stichworten.
 - **Land und Ort** sind für alle sichtbar, die das Bild sehen, Koordinaten nie. Bei Beiträgen speichert die Suche weder Ort noch Stichworte.
+
+## Timeline
+
+`/timeline` zeigt dem Admin alle Fotos und Videos aus Immich nach Aufnahmedatum, auch solche ohne Album; ohne Archiv, gesperrten Ordner und Papierkorb. Alle anderen bekommen weder den Menüpunkt noch die Bilder, auch der Admin nicht, solange er als Gruppe schaut (`getViewer().all`).
+
+- **Daten** kommen beim Scrollen monatsweise direkt aus Immich (`/api/timeline/buckets` und `/bucket`, Recht `asset.read`), die Website speichert nichts davon. Videos gehen über `/api/admin/video`.
+- **Auswählen** wie in Immich: Häkchen am Foto (am Handy lange drücken), Umschalttaste für einen Bereich, Datum für den Tag, Häkchen am Monat für den Monat.
+- **Papierkorb** löscht nie endgültig (`force: false`); nach der Frist von Immich sind die Bilder weg, bis dahin lassen sie sich dort zurückholen. Aus den Alben der Website verschwinden sie beim nächsten Abgleich.
+- **Zu Album** geht in jedes Album, das die Website kennt; bei jedem steht, wer es sieht. Neue Bilder in einem sichtbaren Album kommen in die nächste Sammelmail. Videos zeigt die Website in Alben nicht.
+- **Einrichten, einmalig:** In Immich unter dem Benutzer des Betreibers einen Schlüssel nur mit `asset.delete` und `albumAsset.create` erstellen, als `IMMICH_EDIT_API_KEY` in die `.env`. In `docker-compose.yml` muss er an den Container durchgereicht werden.
+- **Admin-Anmeldung:** Nach 10 falschen Passwörtern in 15 Minuten ist der Anschluss so lange gesperrt.
 
 ## Beitragen
 
@@ -68,6 +80,7 @@ Pro Gruppe einschaltbar (Admin, Gruppen, `groups.can_download`), nie für «Öff
 |---|---|
 | `IMMICH_URL`, `IMMICH_API_KEY` | Zugriff auf Immich |
 | `IMMICH_UPLOAD_API_KEY` | Schlüssel des Immich-Benutzers «Gäste» für Beiträge; leer = Hochladen aus |
+| `IMMICH_EDIT_API_KEY` | Schlüssel des Betreibers für Papierkorb und «Zu Album» in der Timeline; leer = nur ansehen |
 | `NEXTAUTH_SECRET` | Salz für IP-Hashes und Schlüssel für den internen Takt-Endpunkt |
 | `NEXTAUTH_URL` | Öffentliche Adresse; steht in allen Links der Mails |
 | `ADMIN_PASSWORD` | Admin-Login |

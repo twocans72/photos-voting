@@ -49,7 +49,7 @@ export interface ImmichAsset {
 export async function getAlbums(): Promise<ImmichAlbum[]> {
   const res = await fetch(`${IMMICH_URL}/api/albums`, {
     headers,
-    next: { revalidate: 300 },
+    cache: 'no-store', // der Abgleich will den jetzigen Stand, sonst fehlt ein neues Album minutenlang,
   })
   if (!res.ok) throw new Error(`Immich API error: ${res.status}`)
   return res.json()
@@ -112,6 +112,61 @@ export async function rankByText(query: string, language: string, immichAlbumIds
   const body = { query, language, size: 1000, filter: { albumIds: { any: immichAlbumIds }, type: { eq: 'IMAGE' } } }
   const r = await call<SearchMetadataResponse>(IMMICH_API_KEY, 'POST', '/api/search/smart', body)
   return (r.assets?.items || []).map((a) => a.id)
+}
+
+// ── Timeline ──
+// Wie in Immich selbst: ohne Archiv, gesperrten Ordner und Papierkorb, nur Bilder des Betreibers.
+const TIMELINE = 'visibility=timeline&isTrashed=false&order=desc'
+
+/** Monate der Timeline (`2026-11-01`) mit der Anzahl ihrer Fotos und Videos, der neuste zuerst. */
+export async function timelineMonths(): Promise<{ month: string; count: number }[]> {
+  const r = await call<{ timeBucket: string; count: number }[]>(IMMICH_API_KEY, 'GET', `/api/timeline/buckets?${TIMELINE}`)
+  return r.map((b) => ({ month: b.timeBucket.slice(0, 10), count: b.count }))
+}
+
+export interface TimelineItem {
+  id: string
+  ratio: number
+  video: boolean
+  /** Tag der Aufnahme nach der Uhr am Ort */
+  day: string
+}
+
+/** Fotos und Videos eines Monats. Immich schickt je Angabe eine eigene Liste. */
+export async function timelineMonth(month: string): Promise<TimelineItem[]> {
+  const r = await call<{ id: string[]; ratio: number[]; isImage: boolean[]; fileCreatedAt: string[]; localOffsetHours: number[] }>(IMMICH_API_KEY, 'GET', `/api/timeline/bucket?${TIMELINE}&timeBucket=${month}`)
+  return r.id.map((id, i) => {
+    const utc = r.fileCreatedAt[i]
+    const local = Date.parse(/Z$|[+-]\d\d:\d\d$/.test(utc) ? utc : `${utc}Z`) + (r.localOffsetHours[i] || 0) * 60 * 60 * 1000
+    return { id, ratio: r.ratio[i] || 1, video: !r.isImage[i], day: new Date(local).toISOString().slice(0, 10) }
+  })
+}
+
+// Ändern darf die Website am Bestand des Betreibers nur zweierlei: Bilder in den
+// Papierkorb legen (und zurückholen) und zu Alben hinzufügen. Dafür gibt es einen
+// eigenen Schlüssel; der Leseschlüssel bleibt ein Leseschlüssel.
+const EDIT_KEY = process.env.IMMICH_EDIT_API_KEY || ''
+
+export function editConfigured(): boolean {
+  return !!EDIT_KEY
+}
+
+/** Legt Bilder in den Papierkorb von Immich. Nie endgültig: `force` bleibt aus. */
+export async function trashOwn(ids: string[]): Promise<void> {
+  await call(EDIT_KEY, 'DELETE', '/api/assets', { ids, force: false })
+}
+
+export async function restoreOwn(ids: string[]): Promise<void> {
+  await call(EDIT_KEY, 'POST', '/api/trash/restore/assets', { ids })
+}
+
+/** Fügt Bilder zu einem Album hinzu und zählt, wie viele neu sind und wie viele schon darin lagen. */
+export async function addOwnToAlbum(immichAlbumId: string, ids: string[]): Promise<{ added: number; already: number }> {
+  const r = await call<{ success: boolean; error?: string }[]>(EDIT_KEY, 'PUT', `/api/albums/${immichAlbumId}/assets`, { ids })
+  const added = r.filter((x) => x.success).length
+  const already = r.filter((x) => !x.success && x.error === 'duplicate').length
+  if (ids.length && added + already === 0) throw new ImmichApiError(403, `PUT /api/albums/…/assets (${r[0]?.error})`)
+  return { added, already }
 }
 
 // ── Hochladen ──
