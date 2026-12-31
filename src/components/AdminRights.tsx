@@ -285,7 +285,10 @@ export function PhotoRights({ albumId, version }: { albumId: string; version: nu
                 {p.rights && !p.rights.follows && p.rights.groups.length === 0 ? (
                   <span className="text-red-400">nur ich</span>
                 ) : differs(p) ? (
-                  <span className="text-yellow-400">{[...deviation(p, album).more.map((g) => `+ ${nameOf(g)}`), ...deviation(p, album).less.map((g) => `− ${nameOf(g)}`)].join(' ')}</span>
+                  <>
+                    {deviation(p, album).more.map((g) => <span key={g} className="text-green-400">+ {nameOf(g)} </span>)}
+                    {deviation(p, album).less.map((g) => <span key={g} className="text-red-400">− {nameOf(g)} </span>)}
+                  </>
                 ) : (
                   <span className="text-text-muted">wie Album</span>
                 )}
