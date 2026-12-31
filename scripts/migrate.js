@@ -224,8 +224,10 @@ if (!db.prepare(`SELECT value FROM settings WHERE key = 'ratings_v1'`).get()) {
 // ── Gruppen und Rechte (2026-12) ──
 // Das Album gibt die Gruppen vor (album_groups). Steht ein Bild in asset_access,
 // gelten stattdessen nur seine eigenen Gruppen (asset_groups); ohne Gruppe sieht
-// es nur der Admin. Mit extra = 1 kommen sie zu denen des Albums dazu. Mitglieder hängen an der E-Mail-Adresse, damit man sie vor
-// der ersten Anmeldung eintragen kann.
+// es nur der Admin. Mit extra = 1 gilt das Album weiter, und nur die Abweichung steht
+// am Bild: asset_groups sehen es zusätzlich, asset_hidden sehen es nicht über das
+// Album. Mitglieder hängen an der E-Mail-Adresse, damit man sie vor der ersten
+// Anmeldung eintragen kann.
 db.exec(`
   CREATE TABLE IF NOT EXISTS groups (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -254,6 +256,11 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS asset_groups (
+    asset_id TEXT NOT NULL REFERENCES asset_access(asset_id) ON DELETE CASCADE,
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    PRIMARY KEY (asset_id, group_id)
+  );
+  CREATE TABLE IF NOT EXISTS asset_hidden (
     asset_id TEXT NOT NULL REFERENCES asset_access(asset_id) ON DELETE CASCADE,
     group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     PRIMARY KEY (asset_id, group_id)
@@ -330,7 +337,7 @@ if (!hasColumn('groups', 'can_people')) {
   db.exec(`ALTER TABLE groups ADD COLUMN can_people INTEGER NOT NULL DEFAULT 0`)
   console.log('✅ Migrated groups: added can_people column')
 }
-// extra = 1: Die Gruppen am Bild gelten zusätzlich zu denen des Albums statt an ihrer Stelle.
+// extra = 1: Das Bild folgt dem Album, mit Abweichungen, statt es zu ersetzen.
 if (!hasColumn('asset_access', 'extra')) {
   db.exec(`ALTER TABLE asset_access ADD COLUMN extra INTEGER NOT NULL DEFAULT 0`)
   console.log('✅ Migrated asset_access: added extra column')
