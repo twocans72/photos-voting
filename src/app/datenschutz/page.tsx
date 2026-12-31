@@ -40,15 +40,16 @@ export default function PrivacyPage() {
               Eine Suche nach Bildinhalten rechnet der eigene Server, dein Suchtext geht an keinen fremden Dienst und wird nicht gespeichert.
             </p>
 
-            <h2>Eigene Fotos hochladen</h2>
+            <h2>Eigene Fotos und Videos hochladen</h2>
             <p>
-              In manchen Alben können Mitglieder einer Gruppe Fotos beitragen. Du legst bei jedem Foto fest, wer es sieht, und kannst das später ändern oder das Foto löschen. Der Betreiber sieht alle
+              In manchen Alben können Mitglieder einer Gruppe Fotos und Videos beitragen; was hier über Fotos steht, gilt auch für Videos. Du legst bei jedem Foto fest, wer es sieht, und kannst das später ändern oder das Foto löschen. Der Betreiber sieht alle
               Fotos, auch die mit «Nur ich». An deinen Fotos steht der Name, den du angibst.
             </p>
             <p>
               Gespeichert wird die Originaldatei mit allem, was die Kamera hineingeschrieben hat, oft auch dem Aufnahmeort. Die Seite zeigt den Ort nie an. Hat eine Gruppe das Recht zum
               Herunterladen, bekommen ihre Mitglieder die Fotos, die für sie freigegeben sind, in voller Grösse, aber ohne Ort und Kameradaten. Gelöschte Fotos verschwinden sofort von der Seite und
-              liegen danach noch einige Zeit im Papierkorb des Servers.
+              liegen danach noch einige Zeit im Papierkorb des Servers. Videos lassen sich nur ansehen, in einer Fassung ohne Ort. Bricht das Hochladen eines Videos ab, löscht der Server den Rest nach
+              einem Tag.
             </p>
 
             <h2>E-Mails</h2>
@@ -96,14 +97,15 @@ export default function PrivacyPage() {
               for image content run on the operator&apos;s own server: your text is not sent to any outside service and is not stored.
             </p>
 
-            <h2>Uploading your own photos</h2>
+            <h2>Uploading your own photos and videos</h2>
             <p>
-              In some albums, members of a group can add photos. You decide who can see each photo, and you can change that later or delete the photo. The operator can see all photos, including those
+              In some albums, members of a group can add photos and videos; what is said about photos here also applies to videos. You decide who can see each photo, and you can change that later or delete the photo. The operator can see all photos, including those
               set to &quot;Only me&quot;. Your photos show the name you enter.
             </p>
             <p>
               The original file is stored with everything the camera wrote into it, often including the location. The site never shows the location. If a group is allowed to download, its members get
               the photos shared with them in full size, but without location and camera data. Deleted photos disappear from the site immediately and stay in the server&apos;s bin for some time.
+              Videos can only be watched, in a version without the location. If a video upload is interrupted, the server deletes the partial file after a day.
             </p>
 
             <h2>Emails</h2>

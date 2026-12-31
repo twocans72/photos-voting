@@ -58,18 +58,18 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 
 ## Videos
 
-Videos stehen in Alben, Suche und Favoriten zwischen den Fotos, mit denselben Rechten (`assetSql()`). Antippen öffnet und spielt sie ab, ein Klick ins Bild pausiert. Bewerten lassen sie sich nicht, nur als Favorit merken (Vorgabe Renzo, 31.12.2026); das Herz setzt darum bei Videos keine Stimme, und für die Verlosung zählen sie nicht. Hochladen, Herunterladen und damit auch Auswählen geht noch nicht; aus einem Album nimmt man sie in der Timeline. Logik: `src/lib/videos.ts`, Auslieferung `/api/video/<id>`.
+Videos stehen in Alben, Suche und Favoriten zwischen den Fotos, mit denselben Rechten (`assetSql()`). Antippen öffnet und spielt sie ab, ein Klick ins Bild pausiert. Bewerten lassen sie sich nicht, nur als Favorit merken (Vorgabe Renzo, 31.12.2026); das Herz setzt darum bei Videos keine Stimme, und für die Verlosung zählen sie nicht. Herunterladen und damit auch Auswählen geht noch nicht; aus einem Album nimmt man sie in der Timeline. Logik: `src/lib/videos.ts`, Auslieferung `/api/video/<id>`.
 
 - **Nie das Original:** Immich gibt seine Webfassung heraus, und wenn es keine gibt, das Original samt Aufnahmeort. Die Website vergleicht darum bei jedem Abruf die Dateigrösse mit der des Originals und verweigert dieses.
 - **Eigene Kopie:** Ist das Original schon H.264, legt der Takt mit ffmpeg eine Kopie nur mit Bild und Ton an, ohne Neuberechnung, im Ordner `videos` neben der Datenbank. Der Ordner ist wegwerfbar, Fehlendes entsteht beim nächsten Takt neu. Er braucht etwa so viel Platz wie diese Originale.
-- **Stand** (`asset_video.state`): `new` ungeprüft, `immich` Webfassung, `copy` eigene Kopie, `waiting` wartet auf Immich, weil das Original (z.B. HEVC) nicht in jedem Browser läuft. Bei `new` und `waiting` steht «wird noch vorbereitet». Bleibt ein Video auf `waiting`, in Immich beim Video «Kodierte Videos aktualisieren» wählen.
+- **Stand** (`asset_video.state`): `new` ungeprüft, `immich` Webfassung, `copy` eigene Kopie, `waiting` wartet auf Immich, weil das Original (z.B. HEVC) nicht in jedem Browser läuft. Bei `new` und `waiting` steht «wird noch vorbereitet». Auch H.264 über 1080p wartet auf Immich. Bleibt ein Video auf `waiting`, in Immich beim Video «Kodierte Videos aktualisieren» wählen.
 - **Mails:** Videos, die ein Album schon enthielt, als die Website sie kennenlernte, lösen keine Mail aus (`albums.videos_seen`).
 - **Freitext:** Die Bildsuche von Immich ordnet nur Fotos. Videos findet der Freitext über Stichwort, Ort, Reise und Kamera.
 - **Lokal** braucht es `ffmpeg` und `ffprobe` im Pfad, sonst bleiben Videos ohne Webfassung auf `new`. Auch `npm test` braucht sie.
 
 ## Beitragen
 
-Mitglieder laden im Album über «Fotos hinzufügen» hoch, wenn ihre Gruppe es darf (Admin, Album, «Wer darf Fotos beitragen?», `album_groups.can_contribute`). Logik: `src/lib/contributions.ts`.
+Mitglieder laden im Album über «Fotos und Videos hinzufügen» hoch, wenn ihre Gruppe es darf (Admin, Album, «Wer darf Fotos und Videos beitragen?», `album_groups.can_contribute`). Logik: `src/lib/contributions.ts`.
 
 - **Einrichten, einmalig:** In Immich einen Benutzer «Gäste» anlegen, als dieser anmelden und einen API-Schlüssel mit den Rechten `user.read`, `asset.upload`, `asset.delete` und `albumAsset.create` erstellen. Er kommt als `IMMICH_UPLOAD_API_KEY` in die `.env`; ohne ihn bleibt das Hochladen aus.
 - **Album teilen:** Beim Einschalten teilt die App das Album in Immich mit «Gäste» als Bearbeiter. Dafür braucht `IMMICH_API_KEY` das Recht `albumUser.create`; fehlt es, das Album in Immich von Hand teilen.
@@ -77,6 +77,7 @@ Mitglieder laden im Album über «Fotos hinzufügen» hoch, wenn ihre Gruppe es 
 - **Wem ein Beitrag gehört,** steht nur in `contributions`. Bilder von «Gäste» ohne Eintrag dort (z.B. nach dem Zurückspielen einer alten `voting.db`) sieht nur der Admin.
 - **Löschen** legt die Datei in den Papierkorb von «Gäste» und nimmt Stimmen und Favoriten mit. Bilder des Betreibers löscht die Website nie.
 - **Grenzen:** JPEG, HEIC, PNG bis 50 MB, 500 Bilder pro Person und Tag. Ein vorgeschalteter Proxy muss Anfragen dieser Grösse durchlassen.
+- **Videos** (`src/lib/videoUploads.ts`, Tabelle `video_uploads`): MP4 und MOV bis 2 GB, 20 GB pro Person und Tag. Der Browser schickt Stücke von 10 MB, sie sammeln sich im Ordner `uploads` neben der Datenbank. Nach einem Unterbruch geht es beim letzten Stück weiter, auch nach neuem Laden der Seite, wenn die Person dieselbe Datei nochmals wählt. Ist die Datei vollständig und laut ffprobe ein Video, geht sie im Hintergrund an Immich; scheitert das, versucht es jeder Takt wieder, höchstens eine Woche. Danach gilt der Abschnitt «Videos». Abgebrochenes löscht der Takt nach 24 Stunden. Der Ordner enthält Originale samt Aufnahmeort, nichts daraus wird ausgeliefert.
 - **Vorschau:** Immich rechnet sie erst nach dem Hochladen; bis dahin versucht der Browser es einige Male erneut.
 
 ## Herunterladen

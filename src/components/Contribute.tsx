@@ -5,6 +5,8 @@ import { useLang } from '@/lib/LanguageContext'
 import { imgUrl, retryImage } from '@/lib/photo'
 import type { T } from '@/lib/i18n'
 import type { Choice, Contribution } from '@/lib/contributions'
+import type { PendingVideo } from '@/lib/videoUploads'
+import { sendVideo } from '@/lib/sendVideo'
 import { IconCheck, IconClose } from './ui'
 
 interface Info {
@@ -12,21 +14,28 @@ interface Info {
   allowed: boolean
   maxBytes: number
   choices: Choice[]
+  maxVideoBytes: number
   mine: Contribution[]
+  /** Videos, die noch nicht im Album liegen */
+  uploads: PendingVideo[]
 }
 
 interface Item {
   key: number
   file: File
+  video: boolean
   url: string
   /** Eigene Wahl für dieses Bild; null = wie für alle */
   groups: number[] | null
   state: 'ready' | 'sending' | 'done' | 'failed'
   progress: number
+  /** Die Verbindung ist weg, es wird wieder versucht */
+  waiting?: boolean
   error?: string
 }
 
 const PARALLEL = 2
+const isVideoFile = (f: File) => f.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(f.name)
 const keyOf = (groups: number[]) => [...groups].sort((a, b) => a - b).join(',') || 'me'
 const fromKey = (key: string) => (key === 'me' ? [] : key.split(',').map(Number))
 
@@ -46,7 +55,7 @@ function options(choices: Choice[], current: number[] | null, t: T): { key: stri
   return list
 }
 
-/** Dialog im Album: Fotos hochladen, mit Wahl der Sichtbarkeit, und die eigenen verwalten. */
+/** Dialog im Album: Fotos und Videos hochladen, mit Wahl der Sichtbarkeit, und die eigenen verwalten. */
 export function Contribute({ albumId, onClose, onChanged }: { albumId: string; onClose: () => void; onChanged: () => void }) {
   const { t } = useLang()
   const [info, setInfo] = useState<Info | null>(null)
@@ -80,6 +89,18 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Fertig hochgeladene Videos gehen auf dem Server noch an Immich; nachsehen, bis sie im Album liegen
+  const queued = info?.uploads.filter((u) => u.state === 'queued').length || 0
+  const before = useRef(0)
+  useEffect(() => {
+    if (queued < before.current) onChanged()
+    before.current = queued
+    if (!queued) return
+    const timer = setInterval(load, 4000)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, load])
+
   // Vorschauen im Browser freigeben, wenn der Dialog zugeht
   const urls = useRef<string[]>([])
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), [])
@@ -111,8 +132,9 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
     const fresh = Array.from(files).map((file): Item => {
       const url = URL.createObjectURL(file)
       urls.current.push(url)
-      const tooBig = file.size > info.maxBytes
-      return { key: next.current++, file, url, groups: null, progress: 0, state: tooBig ? 'failed' : 'ready', error: tooBig ? 'too_big' : undefined }
+      const video = isVideoFile(file)
+      const tooBig = file.size > (video ? info.maxVideoBytes : info.maxBytes)
+      return { key: next.current++, file, video, url, groups: null, progress: 0, state: tooBig ? 'failed' : 'ready', error: tooBig ? 'too_big' : undefined }
     })
     // Zweimal dieselbe Datei gewählt: einmal genügt
     const id = (i: Item) => `${i.file.name}|${i.file.size}|${i.file.lastModified}`
@@ -154,15 +176,20 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
       setBusy(false)
       return
     }
+    // Ein Handy, das einschläft, bricht den Upload ab
+    const awake = await navigator.wakeLock?.request('screen').catch(() => null)
     const queue = items.filter((i) => i.state === 'ready' || (i.state === 'failed' && i.error !== 'too_big' && i.error !== 'type'))
     const worker = async () => {
       for (let item = queue.shift(); item; item = queue.shift()) {
         change(item.key, { state: 'sending', progress: 0, error: undefined })
-        const problem = await send(item, item.groups ?? groups)
-        change(item.key, problem ? { state: 'failed', error: problem } : { state: 'done', progress: 1 })
+        const { key } = item
+        const visible = item.groups ?? groups
+        const problem = item.video ? await sendVideo(albumId, item.file, visible, (part) => change(key, part)) : await send(item, visible)
+        change(key, problem ? { state: 'failed', waiting: false, error: problem } : { state: 'done', progress: 1 })
       }
     }
     await Promise.all(Array.from({ length: PARALLEL }, worker))
+    void awake?.release().catch(() => {})
     setBusy(false)
     onChanged()
     load()
@@ -174,9 +201,9 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
     await load()
     onChanged()
   }
-  const removeMine = async (id: string) => {
+  const removeMine = async (id: string, pending = false) => {
     if (!confirm(t.upDeleteConfirm)) return
-    const r = await fetch(`/api/contributions/${id}`, { method: 'DELETE' }).catch(() => null)
+    const r = await fetch(`/api/${pending ? 'video-uploads' : 'contributions'}/${id}`, { method: 'DELETE' }).catch(() => null)
     setError(r?.ok ? null : t.errorGeneric)
     await load()
     onChanged()
@@ -186,7 +213,10 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
 
   const done = items.filter((i) => i.state === 'done').length
   const failed = items.filter((i) => i.state === 'failed').length
-  const open = items.filter((i) => i.state === 'ready').length
+  const doneVideos = items.filter((i) => i.state === 'done' && i.video).length
+  const ready = items.filter((i) => i.state === 'ready')
+  const open = ready.length
+  const mineCount = info ? info.mine.length + info.uploads.length : 0
   const retry = items.some((i) => i.state === 'failed' && i.error !== 'too_big' && i.error !== 'type')
   const isPublic = !!info?.choices.some((c) => c.is_public && extra.includes(c.id))
   const problem = (code?: string) =>
@@ -199,20 +229,20 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
       <div ref={box} tabIndex={-1} className="dialog contribute" role="dialog" aria-modal="true" aria-labelledby="up-title" onClick={(e) => e.stopPropagation()}>
         <div className="up-head">
           <h2 id="up-title" className="display">
-            {tab === 'add' ? t.upTitle : t.upMine}
+            {tab === 'add' ? t.upDialog : t.upMine}
           </h2>
           <button className="pill icon" aria-label={t.close} disabled={busy} onClick={onClose}>
             <IconClose size={18} />
           </button>
         </div>
 
-        {info && info.allowed && info.mine.length > 0 && (
+        {info && info.allowed && mineCount > 0 && (
           <span className="seg" role="group" style={{ display: 'flex', width: 'fit-content', marginBottom: 16 }}>
             <button aria-pressed={tab === 'add'} disabled={busy} onClick={() => setTab('add')}>
               {t.upTitle}
             </button>
             <button aria-pressed={tab === 'mine'} disabled={busy} onClick={() => setTab('mine')}>
-              {t.upMine} ({info.mine.length})
+              {t.upMine} ({mineCount})
             </button>
           </span>
         )}
@@ -224,14 +254,24 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
         {!info ? (
           !error && <p>{t.loading}</p>
         ) : tab === 'mine' ? (
-          info.mine.length === 0 ? (
+          mineCount === 0 ? (
             <p>{t.upNoneYet}</p>
           ) : (
             <div className="up-grid">
+              {info.uploads.map((u) => (
+                <div key={u.id} className="up-tile">
+                  <span className="up-name">{u.name}</span>
+                  <span className={`up-state ${u.state === 'queued' ? '' : 'bad'}`}>{u.state === 'queued' ? t.upQueued : u.state === 'failed' ? problem(u.error || '') : t.upHalf}</span>
+                  <button className="up-delete" onClick={() => removeMine(u.id, true)}>
+                    {t.upDelete}
+                  </button>
+                </div>
+              ))}
               {info.mine.map((m) => (
                 <div key={m.id} className="up-tile">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={imgUrl(m.id)} alt="" loading="lazy" onError={retryImage} />
+                  {m.video && <span className="up-state">▶ Video{m.video.ready ? '' : ` · ${t.upPreparing}`}</span>}
                   <select aria-label={t.upWho} value={m.custom ? keyOf(m.groups) : 'album'} onChange={(e) => setMine(m.id, fromKey(e.target.value))}>
                     {!m.custom && <option value="album">{t.visAlbum}</option>}
                     {options(info.choices, m.custom ? m.groups : null, t).map((o) => (
@@ -255,7 +295,7 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
                 type="file"
                 multiple
                 disabled={busy}
-                accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif"
+                accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif,video/mp4,video/quicktime,.mp4,.mov"
                 onChange={(e) => {
                   add(e.target.files)
                   e.target.value = ''
@@ -307,11 +347,11 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
                       <Preview item={i} />
                       {i.state === 'sending' && <progress max={1} value={i.progress} aria-label={i.file.name} />}
                       {i.state === 'done' ? (
-                        <span className="up-state">✓ {t.upDone}</span>
+                        <span className="up-state">✓ {i.video ? t.upSent : t.upDone}</span>
                       ) : i.state === 'failed' ? (
                         <span className="up-state bad">{problem(i.error)}</span>
                       ) : i.state === 'sending' ? (
-                        <span className="up-state">{i.progress < 1 ? `${Math.round(i.progress * 100)} %` : t.upSaving}</span>
+                        <span className="up-state">{i.waiting ? t.upWaiting : i.progress < 1 ? `${Math.round(i.progress * 100)} %` : t.upSaving}</span>
                       ) : (
                         <select aria-label={`${t.upWho} ${i.file.name}`} disabled={busy} value={i.groups ? keyOf(i.groups) : ''} onChange={(e) => change(i.key, { groups: e.target.value ? fromKey(e.target.value) : null })}>
                           <option value="">{t.upSame}</option>
@@ -338,7 +378,7 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
                     <>
                       {(open > 0 || retry) && (
                         <button className="pill pill-solid" disabled={!!missing} onClick={start}>
-                          {open > 0 ? t.upStart(open) : t.upRetry}
+                          {open > 0 ? t.upStart(t.photos(open, ready.filter((i) => i.video).length)) : t.upRetry}
                         </button>
                       )}
                       {open === 0 && done > 0 && (
@@ -346,7 +386,7 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
                           {t.upToAlbum}
                         </button>
                       )}
-                      <span role="status">{open > 0 && missing ? missing : done > 0 ? t.upResult(done) : ''}</span>
+                      <span role="status">{open > 0 && missing ? missing : [done > doneVideos ? t.upResult(done - doneVideos) : '', doneVideos ? t.upVideosSent(doneVideos) : ''].filter(Boolean).join(' ')}</span>
                     </>
                   )}
                 </div>
@@ -363,6 +403,8 @@ export function Contribute({ albumId, onClose, onChanged }: { albumId: string; o
 function Preview({ item }: { item: Item }) {
   const [broken, setBroken] = useState(false)
   if (broken) return <span className="up-name">{item.file.name}</span>
+  // Ohne «#t» zeigt Safari statt eines Standbilds nur Schwarz
+  if (item.video) return <video src={`${item.url}#t=0.1`} aria-label={item.file.name} preload="metadata" muted playsInline onError={() => setBroken(true)} />
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={item.url} alt={item.file.name} loading="lazy" decoding="async" onError={() => setBroken(true)} />
 }

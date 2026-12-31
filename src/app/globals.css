@@ -2093,6 +2093,7 @@
   min-width: 0;
 }
 .up-tile img,
+.up-tile video,
 .up-name {
   display: flex;
   align-items: center;
@@ -2110,7 +2111,9 @@
   overflow-wrap: anywhere;
 }
 .up-tile.sending img,
-.up-tile.failed img {
+.up-tile.sending video,
+.up-tile.failed img,
+.up-tile.failed video {
   opacity: 0.55;
 }
 .up-tile select {

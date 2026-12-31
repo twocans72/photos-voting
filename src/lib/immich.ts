@@ -1,3 +1,9 @@
+import { randomUUID } from 'crypto'
+import { createReadStream, statSync } from 'fs'
+import { IncomingMessage, request as httpRequest } from 'http'
+import { request as httpsRequest } from 'https'
+import { pipeline } from 'stream/promises'
+
 const IMMICH_URL = process.env.IMMICH_URL || 'http://immich:2283'
 const IMMICH_API_KEY = process.env.IMMICH_API_KEY || ''
 const headers = {
@@ -222,15 +228,60 @@ export async function shareWithGuests(immichAlbumId: string): Promise<void> {
   await call(IMMICH_API_KEY, 'PUT', `/api/albums/${immichAlbumId}/users`, { albumUsers: [{ userId: await guestUserId(), role: 'editor' }] })
 }
 
-/** Lädt eine Datei hoch. `duplicate`: Diese Datei liegt bei «Gäste» schon, allenfalls im Papierkorb. */
-export async function uploadAsset(file: Buffer, type: string, filename: string, date: Date): Promise<{ id: string; duplicate: boolean }> {
-  const form = new FormData()
-  form.set('fileCreatedAt', date.toISOString())
-  form.set('fileModifiedAt', date.toISOString())
-  form.set('filename', filename)
-  form.set('assetData', new Blob([new Uint8Array(file)], { type }), filename)
-  const r = await call<{ id: string; status: string }>(UPLOAD_KEY, 'POST', '/api/assets', form)
+/** Eine Datei auf der Platte, für Videos */
+export interface DiskFile {
+  path: string
+  mime: string
+}
+
+/**
+ * Lädt eine Datei hoch. `duplicate`: Diese Datei liegt bei «Gäste» schon, allenfalls im Papierkorb.
+ * Eine Datei von der Platte geht als Datenstrom hinaus: `fetch` mit FormData hielte sie ganz im Speicher.
+ */
+export async function uploadAsset(file: Blob | DiskFile, filename: string, date: Date): Promise<{ id: string; duplicate: boolean }> {
+  const fields = { fileCreatedAt: date.toISOString(), fileModifiedAt: date.toISOString(), filename }
+  let r: { id: string; status: string }
+  if (file instanceof Blob) {
+    const form = new FormData()
+    for (const [k, v] of Object.entries(fields)) form.set(k, v)
+    form.set('assetData', file, filename)
+    r = await call(UPLOAD_KEY, 'POST', '/api/assets', form)
+  } else r = await uploadFromDisk(file, fields)
   return { id: r.id, duplicate: r.status === 'duplicate' }
+}
+
+async function uploadFromDisk(file: DiskFile, fields: Record<string, string>): Promise<{ id: string; status: string }> {
+  const boundary = `----${randomUUID()}`
+  // Der Name enthält nach contributions.ts weder Anführungszeichen noch Umbrüche
+  const head = Buffer.from(
+    Object.entries(fields)
+      .map(([k, v]) => `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)
+      .join('') + `--${boundary}\r\nContent-Disposition: form-data; name="assetData"; filename="${fields.filename}"\r\nContent-Type: ${file.mime}\r\n\r\n`
+  )
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`)
+  const url = new URL('/api/assets', IMMICH_URL)
+  const req = (url.protocol === 'https:' ? httpsRequest : httpRequest)(url, {
+    method: 'POST',
+    headers: { 'x-api-key': UPLOAD_KEY, 'Content-Type': `multipart/form-data; boundary=${boundary}`, 'Content-Length': head.length + statSync(file.path).size + tail.length },
+    timeout: 10 * 60_000, // ohne jede Bewegung
+  })
+  req.on('timeout', () => req.destroy(new Error('Immich antwortet nicht')))
+  const answer = new Promise<IncomingMessage>((resolve, reject) => req.once('response', resolve).once('error', reject))
+  const sent = pipeline(async function* () {
+    yield head
+    yield* createReadStream(file.path)
+    yield tail
+  }, req)
+  // Lehnt Immich ab, bevor alles gesendet ist, zählt seine Antwort und nicht der Abbruch
+  sent.catch(() => {})
+  const res = await answer
+  let text = ''
+  for await (const part of res.setEncoding('utf8')) text += part
+  if (!res.statusCode || res.statusCode >= 300) {
+    req.destroy()
+    throw new ImmichApiError(res.statusCode || 0, 'POST /api/assets')
+  }
+  return JSON.parse(text)
 }
 
 export async function addToAlbum(immichAlbumId: string, assetId: string): Promise<void> {

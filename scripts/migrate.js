@@ -388,5 +388,25 @@ if (!hasColumn('albums', 'videos_seen')) {
   console.log('✅ Migrated albums: added videos_seen column')
 }
 
+// video_uploads: Videos auf dem Weg zu Immich (src/lib/videoUploads.ts). Die Stücke liegen im
+// Ordner «uploads» neben der Datenbank; wie viel da ist, sagt die Grösse der Datei.
+// state: receiving, queued, done, failed. Fertige Einträge bleiben für die Tagesgrenze einen Tag stehen.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS video_uploads (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    date INTEGER NOT NULL,
+    group_ids TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'receiving',
+    error TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS video_uploads_user ON video_uploads(user_id);
+`)
+
 console.log('✅ Database migrated:', dbPath)
 db.close()
