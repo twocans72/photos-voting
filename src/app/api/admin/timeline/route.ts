@@ -1,0 +1,60 @@
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+import { NextRequest, NextResponse } from 'next/server'
+import { getViewer } from '@/lib/access'
+import { getDb } from '@/lib/db'
+import { addOwnToAlbum, editConfigured, ImmichApiError, restoreOwn, timelineMonth, timelineMonths, trashOwn } from '@/lib/immich'
+import { syncAlbumAssets } from '@/lib/sync'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Timeline des Betreibers direkt aus Immich, auch Bilder ohne Album. Nur für den
+ * Admin, und nicht, solange er die Website als Gruppe ansieht.
+ * Ohne `month` alle Monate mit Anzahl, sonst die Bilder dieses Monats
+ * (`album`: liegt in einem Album der Website).
+ */
+export async function GET(request: NextRequest) {
+  if (!(await getViewer()).all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const month = request.nextUrl.searchParams.get('month')
+  if (month !== null && !/^\d{4}-\d{2}-01$/.test(month)) return NextResponse.json({ error: 'Unbekannter Monat' }, { status: 400 })
+  try {
+    const headers = { 'Cache-Control': 'private, no-store' }
+    if (!month) return NextResponse.json(await timelineMonths(), { headers })
+    const used = getDb().prepare('SELECT 1 FROM album_assets aa JOIN albums a ON a.id = aa.album_id WHERE aa.asset_id = ? AND a.gone_at IS NULL LIMIT 1')
+    return NextResponse.json((await timelineMonth(month)).map((p) => ({ ...p, album: !!used.get(p.id) })), { headers })
+  } catch (err) {
+    console.error('[timeline] Immich antwortet nicht:', err)
+    return NextResponse.json({ error: 'immich' }, { status: 502 })
+  }
+}
+
+/**
+ * Ausgewählte Bilder ändern. `action`:
+ * `trash` = in den Papierkorb von Immich, `restore` = zurückholen, `album` = zum Album `albumId` hinzufügen.
+ */
+export async function POST(request: NextRequest) {
+  if (!(await getViewer()).all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { ids, action, albumId } = await request.json().catch(() => ({}))
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 20000 || !ids.every((id) => typeof id === 'string' && UUID.test(id))) return NextResponse.json({ error: 'ids' }, { status: 400 })
+  if (!['trash', 'restore', 'album'].includes(action)) return NextResponse.json({ error: 'action' }, { status: 400 })
+  if (!editConfigured()) return NextResponse.json({ error: 'no_key' }, { status: 409 })
+  try {
+    if (action === 'trash') await trashOwn(ids)
+    else if (action === 'restore') await restoreOwn(ids)
+    else {
+      const album = getDb().prepare('SELECT id, immich_id FROM albums WHERE id = ? AND gone_at IS NULL').get(Number(albumId)) as { id: number; immich_id: string } | undefined
+      if (!album) return NextResponse.json({ error: 'album' }, { status: 404 })
+      const result = await addOwnToAlbum(album.immich_id, ids)
+      // Die Bilder liegen im Album; hakt nur das Nachführen, holt es der nächste Takt nach
+      await syncAlbumAssets(album.id, album.immich_id).catch((err) => console.error('[timeline] Album nicht nachgeführt:', err))
+      return NextResponse.json(result)
+    }
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    console.error(`[timeline] ${action} fehlgeschlagen:`, err)
+    const refused = err instanceof ImmichApiError && (err.status === 401 || err.status === 403)
+    return NextResponse.json({ error: refused ? 'key_rights' : 'immich' }, { status: 502 })
+  }
+}

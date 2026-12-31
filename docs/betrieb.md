@@ -42,6 +42,17 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 - **Bereinigt** wird beim Ausliefern (`src/lib/search.ts`): die Brennweite am Objektivnamen (`XCD 35-100E@35`) und die Importvermerke `googlephotos…` unter den Stichworten.
 - **Land und Ort** sind für alle sichtbar, die das Bild sehen, Koordinaten nie. Bei Beiträgen speichert die Suche weder Ort noch Stichworte.
 
+## Timeline
+
+`/timeline` zeigt dem Admin alle Fotos und Videos aus Immich nach Aufnahmedatum, auch solche ohne Album; ohne Archiv, gesperrten Ordner und Papierkorb. Alle anderen bekommen weder den Menüpunkt noch die Bilder, auch der Admin nicht, solange er als Gruppe schaut (`getViewer().all`).
+
+- **Daten** kommen beim Scrollen monatsweise direkt aus Immich (`/api/timeline/buckets` und `/bucket`, Recht `asset.read`), die Website speichert nichts davon. Videos gehen über `/api/admin/video`.
+- **Auswählen** wie in Immich: Häkchen am Foto (am Handy lange drücken), Umschalttaste für einen Bereich, Datum für den Tag, Häkchen am Monat für den Monat.
+- **Papierkorb** löscht nie endgültig (`force: false`); nach der Frist von Immich sind die Bilder weg, bis dahin lassen sie sich dort zurückholen. Aus den Alben der Website verschwinden sie beim nächsten Abgleich.
+- **Zu Album** geht in jedes Album, das die Website kennt; bei jedem steht, wer es sieht. Neue Bilder in einem sichtbaren Album kommen in die nächste Sammelmail. Videos zeigt die Website in Alben nicht.
+- **Einrichten, einmalig:** In Immich unter dem Benutzer des Betreibers einen Schlüssel nur mit `asset.delete` und `albumAsset.create` erstellen, als `IMMICH_EDIT_API_KEY` in die `.env`. In `docker-compose.yml` muss er an den Container durchgereicht werden.
+- **Admin-Anmeldung:** Nach 10 falschen Passwörtern in 15 Minuten ist der Anschluss so lange gesperrt.
+
 ## Beitragen
 
 Mitglieder laden im Album über «Fotos hinzufügen» hoch, wenn ihre Gruppe es darf (Admin, Album, «Wer darf Fotos beitragen?», `album_groups.can_contribute`). Logik: `src/lib/contributions.ts`.
@@ -68,6 +79,7 @@ Pro Gruppe einschaltbar (Admin, Gruppen, `groups.can_download`), nie für «Öff
 |---|---|
 | `IMMICH_URL`, `IMMICH_API_KEY` | Zugriff auf Immich |
 | `IMMICH_UPLOAD_API_KEY` | Schlüssel des Immich-Benutzers «Gäste» für Beiträge; leer = Hochladen aus |
+| `IMMICH_EDIT_API_KEY` | Schlüssel des Betreibers für Papierkorb und «Zu Album» in der Timeline; leer = nur ansehen |
 | `NEXTAUTH_SECRET` | Salz für IP-Hashes und Schlüssel für den internen Takt-Endpunkt |
 | `NEXTAUTH_URL` | Öffentliche Adresse; steht in allen Links der Mails |
 | `ADMIN_PASSWORD` | Admin-Login |

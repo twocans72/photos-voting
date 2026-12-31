@@ -24,10 +24,11 @@ export const GUEST = uuid(701)
 /**
  * Nachgestelltes Immich mit zwei Benutzern: Der Schlüssel «test» gehört dem Betreiber,
  * «gast» dem Benutzer für Beiträge. `im.guest` hält dessen Dateien, `im.log` die Aufrufe,
+ * `im.timeline` je Monat die Bilder der Timeline ([{ id, ratio, video, at, offset }]), auch solche ohne Album,
  * `im.meta` je Bild abweichende Angaben (exifInfo, tags, people, updatedAt, localDateTime).
  */
 function fakeImmich(albums) {
-  const im = { guest: new Map(), shared: new Set(), originals: new Map(), meta: new Map(), log: [], failAdd: false, next: 5000 }
+  const im = { guest: new Map(), shared: new Set(), originals: new Map(), meta: new Map(), timeline: {}, log: [], failAdd: false, next: 5000 }
   const trashed = (id) => im.guest.get(id)?.trashed
   const describe = (id, i) => {
     const date = new Date(Date.UTC(2026, 5, 1, 12, i)).toISOString()
@@ -55,7 +56,8 @@ function fakeImmich(albums) {
       const raw = Buffer.concat(chunks)
       const body = raw.toString()
       const guest = req.headers['x-api-key'] === 'gast'
-      if (req.method !== 'GET') im.log.push(`${guest ? 'gast' : 'test'} ${req.method} ${req.url}`)
+      const edit = req.headers['x-api-key'] === 'edit' // darf nur Papierkorb und Alben
+      if (req.method !== 'GET') im.log.push(`${guest ? 'gast' : edit ? 'edit' : 'test'} ${req.method} ${req.url}`)
       const refuse = (status) => {
         res.statusCode = status
         res.end('{}')
@@ -74,6 +76,7 @@ function fakeImmich(albums) {
           return json({})
         }
         if (im.failAdd) return refuse(500)
+        if (!guest && !edit) return refuse(403)
         if (guest && !im.shared.has(album.id)) return refuse(400)
         return json(JSON.parse(body).ids.map((id) => {
           if (album.assets.includes(id)) return { id, success: false, error: 'duplicate' }
@@ -93,11 +96,20 @@ function fakeImmich(albums) {
       }
       if (req.url === '/api/assets' && req.method === 'DELETE') {
         const { ids, force } = JSON.parse(body)
+        if (edit) {
+          if (im.failTrash) return refuse(403)
+          im.trash = { ids, force }
+          return refuse(204)
+        }
         if (!guest || force || !ids.every((id) => im.guest.has(id))) return refuse(400)
         for (const id of ids) im.guest.get(id).trashed = true
         return refuse(204)
       }
       if (req.url === '/api/trash/restore/assets') {
+        if (edit) {
+          im.restored = JSON.parse(body).ids
+          return json({ count: im.restored.length })
+        }
         for (const id of JSON.parse(body).ids) im.guest.get(id).trashed = false
         return json({ count: 1 })
       }
@@ -110,9 +122,29 @@ function fakeImmich(albums) {
       }
       hit = req.url.match(/^\/api\/assets\/([0-9a-f-]+)$/)
       if (hit && req.method === 'GET') {
-        if (!albums.some((a) => a.assets.includes(hit[1])) || trashed(hit[1])) return refuse(400)
+        const loose = Object.values(im.timeline).flat().some((p) => p.id === hit[1])
+        if ((!loose && !albums.some((a) => a.assets.includes(hit[1]))) || trashed(hit[1])) return refuse(400)
         im.reads = (im.reads || 0) + 1
         return json(describe(hit[1], Number(hit[1].slice(-6))))
+      }
+      if (req.url.startsWith('/api/timeline/')) {
+        const url = new URL(req.url, 'http://immich')
+        im.timelineQuery = Object.fromEntries(url.searchParams)
+        if (im.failTimeline) return refuse(500)
+        if (url.pathname.endsWith('/buckets')) return json(Object.entries(im.timeline).map(([timeBucket, list]) => ({ timeBucket, count: list.length })))
+        const list = im.timeline[url.searchParams.get('timeBucket')] || []
+        return json({ id: list.map((p) => p.id), ratio: list.map((p) => p.ratio || 1.5), isImage: list.map((p) => !p.video), fileCreatedAt: list.map((p) => p.at), localOffsetHours: list.map((p) => p.offset || 0) })
+      }
+      hit = req.url.match(/^\/api\/assets\/([0-9a-f-]+)\/video\/playback$/)
+      if (hit) {
+        const [, from, to] = req.headers.range?.match(/^bytes=(\d+)-(\d+)$/) || []
+        const film = Buffer.from('0123456789')
+        res.setHeader('content-type', 'video/mp4')
+        res.setHeader('accept-ranges', 'bytes')
+        if (!from) return res.end(film)
+        res.statusCode = 206
+        res.setHeader('content-range', `bytes ${from}-${to}/10`)
+        return res.end(film.subarray(Number(from), Number(to) + 1))
       }
       if (req.url === '/api/albums') {
         return json(albums.map((a) => ({ id: a.id, albumName: a.name, description: '', assetCount: a.assets.length, albumThumbnailAssetId: a.cover })))
@@ -235,6 +267,7 @@ export async function startApp(albums, extraEnv = {}) {
     IMMICH_URL: `http://127.0.0.1:${immichPort}`,
     IMMICH_API_KEY: 'test',
     IMMICH_UPLOAD_API_KEY: 'gast',
+    IMMICH_EDIT_API_KEY: 'edit',
     NEXTAUTH_SECRET: 'test-secret',
     NEXTAUTH_URL: `http://127.0.0.1:${port}`,
     ADMIN_PASSWORD: 'admin-test',
