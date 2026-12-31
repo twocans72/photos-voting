@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState, PointerEvent } from 'react'
-import { EMOJI, exifLine, imgUrl, Photo, retryImage } from '@/lib/photo'
+import { clock, EMOJI, exifLine, imgUrl, Photo, retryImage } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
 import type { Selection } from './Selection'
 import { Heart, IconCheck, IconExpand } from './ui'
@@ -174,19 +174,20 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
           const holding = hold && hold.id === p.id && hold.hl >= 0 ? hold.hl : -1
           const big = (cols / n) * width > 300
           const fav = favs.has(p.id)
-          const exif = [t.photoBy(p.by), exifLine(p)].filter(Boolean).join(' · ')
+          const rates = canRate && !p.video // Videos bewertet man in der grossen Ansicht
+          const exif = [p.video ? t.videoBy(p.by) : t.photoBy(p.by), exifLine(p)].filter(Boolean).join(' · ')
           return (
             <div
               key={p.id}
               data-id={p.id}
-              className={`tile lv${level}${popId === p.id ? ' pop' : ''}${canRate ? '' : ' locked'}${p.dl ? ' pickable' : ''}${selection.ids.has(p.id) ? ' on' : ''}`}
+              className={`tile lv${level}${popId === p.id ? ' pop' : ''}${rates ? '' : ' locked'}${p.dl ? ' pickable' : ''}${selection.ids.has(p.id) ? ' on' : ''}`}
               style={{ gridColumn: `span ${cols}`, gridRow: `span ${rows}` }}
               onPointerEnter={(e) => e.pointerType === 'mouse' && setTone(e.currentTarget)}
             >
               <button
                 className="hit"
-                aria-label={my ? t.tileRated(i + 1, t.names[my]) : t.tileUnrated(i + 1)}
-                onPointerDown={(e) => down(e, p.id)}
+                aria-label={p.video ? t.tileVideo(i + 1) : my ? t.tileRated(i + 1, t.names[my]) : t.tileUnrated(i + 1)}
+                onPointerDown={(e) => rates && down(e, p.id)}
                 onPointerMove={move}
                 onPointerUp={(e) => up(e, p.id)}
                 onPointerLeave={stop}
@@ -196,7 +197,7 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
                 onClick={(e) => {
                   if (selection.active) return selection.pick(p.id, e.shiftKey)
                   // Tastatur (Enter/Leertaste) und gesperrte Alben öffnen den Fokus-Modus
-                  if (e.detail === 0 || !canRate) onFocus(p.id)
+                  if (e.detail === 0 || !rates) onFocus(p.id)
                 }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -227,6 +228,11 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
                 >
                   <IconCheck />
                 </button>
+              )}
+              {p.video && (
+                <span className="glass glass-dk tile-play" aria-hidden="true">
+                  ▶ {p.video.sec === null ? t.timelineVideo : clock(p.video.sec)}
+                </span>
               )}
               {holding < 0 && <span className="exif">{exif}</span>}
               {my > 0 && holding < 0 && (

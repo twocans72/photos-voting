@@ -26,6 +26,8 @@ export interface ImmichAsset {
   thumbhash: string | null
   width?: number
   height?: number
+  /** nur bei Videos, in Millisekunden */
+  duration?: number | null
   exifInfo?: {
     make?: string
     model?: string
@@ -41,6 +43,7 @@ export interface ImmichAsset {
     description?: string
     exifImageWidth?: number
     exifImageHeight?: number
+    fileSizeInByte?: number | null
   }
   // nur in der Einzelabfrage
   tags?: { name: string; value: string }[]
@@ -101,6 +104,11 @@ export async function getAlbumAssets(albumId: string, withExif = true): Promise<
 /** Ein Bild mit Aufnahmedaten, Stichworten und Personen; die Albumabfrage liefert keine Stichworte. */
 export async function getAsset(assetId: string): Promise<ImmichAsset> {
   return call(IMMICH_API_KEY, 'GET', `/api/assets/${assetId}`)
+}
+
+/** Videodatei zum Abspielen: die Webfassung von Immich, oder das Original, wenn es keine gibt. */
+export function playback(assetId: string, range: string | null, signal?: AbortSignal): Promise<Response> {
+  return fetch(`${IMMICH_URL}/api/assets/${assetId}/video/playback`, { headers: { 'x-api-key': IMMICH_API_KEY, ...(range ? { Range: range } : {}) }, cache: 'no-store', signal })
 }
 
 /**

@@ -15,7 +15,7 @@ export async function GET() {
   const since = Date.now() - FRESH_DAYS * 24 * 60 * 60 * 1000
   const albums = getDb()
     .prepare(
-      `SELECT a.id, ${ALBUM_TEXT_SQL}, ${countSql(viewer, 'a.id')} AS asset_count, ${coverSql(viewer, 'a')} AS cover_asset_id, a.lottery_enabled, a.lottery_drawn, a.lottery_end,
+      `SELECT a.id, ${ALBUM_TEXT_SQL}, ${countSql(viewer, 'a.id')} AS asset_count, ${countSql(viewer, 'a.id', true)} AS video_count, ${coverSql(viewer, 'a')} AS cover_asset_id, a.lottery_enabled, a.lottery_drawn, a.lottery_end,
         (SELECT COUNT(*) FROM ratings r WHERE r.album_id = a.id AND ${assetSql(viewer, 'r.asset_id', 'r.album_id')}) AS rating_count,
         (COALESCE(a.visible_at, 0) > ? OR EXISTS (SELECT 1 FROM album_assets aa WHERE aa.album_id = a.id AND aa.first_seen > ? AND ${assetSql(viewer, 'aa.asset_id', 'aa.album_id')})) AS is_fresh
        FROM albums a WHERE a.is_visible = 1 AND a.gone_at IS NULL AND ${albumSql(viewer, 'a.id')} ORDER BY a.sort_order ASC, a.created_at ASC`

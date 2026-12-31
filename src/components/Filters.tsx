@@ -40,8 +40,8 @@ function Section({ category: c, title, filters, counts, label, onChange, childre
   const [open, setOpen] = useState(false)
   const [find, setFind] = useState('')
   const picked = filters.picked[c] || []
-  // Ein einziger Name oder nur «Unbewertet» lässt keine Wahl. Die Datumsfelder bleiben immer stehen.
-  if ((counts.size === 0 && !children) || (counts.size === 1 && picked.length === 0 && ['by', 'level'].includes(c))) return null
+  // Eine einzige Art, ein einziger Name oder nur «Unbewertet» lässt keine Wahl. Die Datumsfelder bleiben immer stehen.
+  if ((counts.size === 0 && !children) || (counts.size === 1 && picked.length === 0 && ['type', 'by', 'level'].includes(c))) return null
 
   const list = Array.from(counts, ([value, n]) => ({ value, n, text: label(c, value) }))
   if (c === 'level' || c === 'year') list.sort((a, b) => b.value.localeCompare(a.value))

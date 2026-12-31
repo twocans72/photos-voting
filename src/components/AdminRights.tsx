@@ -12,6 +12,7 @@ interface Group {
 interface PhotoRow {
   id: string
   credit: string | null
+  video: boolean
   contributed: boolean // über die Website hochgeladen
   /** null = wie Album. `follows`: folgt dem Album, plus `groups`, ohne `hidden`; sonst sehen es genau `groups`. */
   rights: { follows: boolean; groups: number[]; hidden: number[] } | null
@@ -301,6 +302,7 @@ export function PhotoRights({ albumId, version }: { albumId: string; version: nu
             <button key={p.id} aria-pressed={on} onClick={(e) => click(i, e.shiftKey)} className={`relative block text-left border-2 ${on ? 'border-accent' : 'border-transparent'}`} style={{ userSelect: 'none' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/api/proxy/thumbnail/${p.id}`} alt="" loading="lazy" draggable={false} className="w-full object-cover bg-surface-2" style={{ aspectRatio: '4 / 3' }} />
+              {p.video && <span className="absolute top-1 right-1 px-1.5 text-xs text-white bg-black/60 rounded">▶ Video</span>}
               <span className="block px-1 py-1 text-xs truncate">
                 {p.rights && !p.rights.follows && p.rights.groups.length === 0 ? (
                   <span className="text-red-400">nur ich</span>

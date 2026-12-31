@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { EMOJI, exifLine, Photo, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
 import { Heart, IconClose, IconDownload, IconNext, IconPrev } from './ui'
+import { VideoPlayer } from './VideoPlayer'
 import { ZoomPhoto } from './ZoomPhoto'
 
 interface Props {
@@ -41,6 +42,7 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'Escape') onClose()
+      else if (e.target instanceof HTMLVideoElement && e.key.startsWith('Arrow')) return // im Video spulen die Pfeile
       else if (e.key === 'ArrowLeft') go(-1)
       else if (e.key === 'ArrowRight') go(1)
       else if (canRate && ['1', '2', '3', '4'].includes(e.key)) onRate(photo.id, Number(e.key))
@@ -55,12 +57,12 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
   const fav = favs.has(photo.id)
   const counts = all[photo.id]
   const total = counts ? counts[0] + counts[1] + counts[2] + counts[3] : 0
-  const caption = [t.photoBy(photo.by), exifLine(photo), total ? t.votes(total) : null].filter(Boolean).join(' · ')
+  const caption = [photo.video ? t.videoBy(photo.by) : t.photoBy(photo.by), exifLine(photo), total ? t.votes(total) : null].filter(Boolean).join(' · ')
 
   return (
     <div className="focus" role="dialog" aria-modal="true" aria-label={t.tileUnrated(index + 1)}>
       <button className="scrim" aria-label={t.focusClose} onClick={onClose} />
-      <ZoomPhoto key={photo.id} id={photo.id} alt={photo.name} width={photo.w} height={photo.h} full={!!photo.dl} go={go} />
+      {photo.video ? <VideoPlayer key={photo.id} photo={photo} /> : <ZoomPhoto key={photo.id} id={photo.id} alt={photo.name} width={photo.w} height={photo.h} full={!!photo.dl} go={go} />}
       <div className="bar">
         <button className="glass fround" aria-label={t.prev} onClick={() => go(-1)}>
           <IconPrev />

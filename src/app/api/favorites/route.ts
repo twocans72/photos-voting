@@ -13,9 +13,10 @@ export async function GET() {
   const viewer = await getViewer()
   const rows = getDb()
     .prepare(
-      `SELECT f.asset_id, f.album_id, COALESCE(NULLIF(a.title_de, ''), a.title) AS album_title, NULLIF(a.title_en, '') AS album_title_en, r.value
+      `SELECT f.asset_id, f.album_id, COALESCE(NULLIF(a.title_de, ''), a.title) AS album_title, NULLIF(a.title_en, '') AS album_title_en, r.value, v.asset_id IS NOT NULL AS video
        FROM favorites f JOIN albums a ON a.id = f.album_id
        LEFT JOIN ratings r ON r.asset_id = f.asset_id AND r.user_id = f.user_id
+       LEFT JOIN asset_video v ON v.asset_id = f.asset_id
        WHERE f.user_id = ? AND ${openSql(viewer)} AND ${assetSql(viewer, 'f.asset_id', 'f.album_id')}
        ORDER BY a.sort_order ASC, f.created_at DESC`
     )

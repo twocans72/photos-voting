@@ -1,6 +1,6 @@
 # Betrieb
 
-Stand: 28.12.2026 (Suche mit Filtern).
+Stand: 31.12.2026 (Videos in den Alben).
 
 ## Aufbau
 
@@ -51,10 +51,21 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 - **Daten** kommen beim Scrollen monatsweise direkt aus Immich (`/api/timeline/buckets` und `/bucket`, Recht `asset.read`), die Website speichert nichts davon. Videos gehen über `/api/admin/video`.
 - **Auswählen** wie in Immich: Häkchen am Foto (am Handy lange drücken), Umschalttaste für einen Bereich, Datum für den Tag, Häkchen am Monat für den Monat.
 - **Papierkorb** löscht nie endgültig (`force: false`); nach der Frist von Immich sind die Bilder weg, bis dahin lassen sie sich dort zurückholen. Aus den Alben der Website verschwinden sie beim nächsten Abgleich.
-- **Zu Album** geht in jedes Album, das die Website kennt; bei jedem steht, wer es sieht. Neue Bilder in einem sichtbaren Album kommen in die nächste Sammelmail. Videos zeigt die Website in Alben nicht.
+- **Zu Album** geht in jedes Album, das die Website kennt; bei jedem steht, wer es sieht. Neue Bilder in einem sichtbaren Album kommen in die nächste Sammelmail. Videos ebenso.
 - **Aus Album entfernen:** im Album mit dem Pfeil-Symbol in der Auswahlleiste (nur Admin, mit «Rückgängig»), in der Timeline im selben Fenster wie «Zu Album», im Admin auf der Albumseite bei den ausgewählten Bildern. Das Bild bleibt in Immich. Beiträge lassen sich so nicht entfernen, nur löschen.
 - **Einrichten, einmalig:** In Immich unter dem Benutzer des Betreibers einen Schlüssel nur mit `asset.delete`, `albumAsset.create` und `albumAsset.delete` erstellen, als `IMMICH_EDIT_API_KEY` in die `.env`. In `docker-compose.yml` muss er an den Container durchgereicht werden.
 - **Admin-Anmeldung:** Nach 10 falschen Passwörtern in 15 Minuten ist der Anschluss so lange gesperrt.
+
+## Videos
+
+Videos stehen in Alben, Suche und Favoriten zwischen den Fotos, mit denselben Rechten (`assetSql()`). Antippen spielt sie ab; bewertet werden sie in der grossen Ansicht, in der Schnellbewertung kommen sie nicht vor. Hochladen, Herunterladen und damit auch Auswählen geht noch nicht; aus einem Album nimmt man sie in der Timeline. Logik: `src/lib/videos.ts`, Auslieferung `/api/video/<id>`.
+
+- **Nie das Original:** Immich gibt seine Webfassung heraus, und wenn es keine gibt, das Original samt Aufnahmeort. Die Website vergleicht darum bei jedem Abruf die Dateigrösse mit der des Originals und verweigert dieses.
+- **Eigene Kopie:** Ist das Original schon H.264, legt der Takt mit ffmpeg eine Kopie nur mit Bild und Ton an, ohne Neuberechnung, im Ordner `videos` neben der Datenbank. Der Ordner ist wegwerfbar, Fehlendes entsteht beim nächsten Takt neu. Er braucht etwa so viel Platz wie diese Originale.
+- **Stand** (`asset_video.state`): `new` ungeprüft, `immich` Webfassung, `copy` eigene Kopie, `waiting` wartet auf Immich, weil das Original (z.B. HEVC) nicht in jedem Browser läuft. Bei `new` und `waiting` steht «wird noch vorbereitet». Bleibt ein Video auf `waiting`, in Immich beim Video «Kodierte Videos aktualisieren» wählen.
+- **Mails:** Videos, die ein Album schon enthielt, als die Website sie kennenlernte, lösen keine Mail aus (`albums.videos_seen`).
+- **Freitext:** Die Bildsuche von Immich ordnet nur Fotos. Videos findet der Freitext über Stichwort, Ort, Reise und Kamera.
+- **Lokal** braucht es `ffmpeg` und `ffprobe` im Pfad, sonst bleiben Videos ohne Webfassung auf `new`. Auch `npm test` braucht sie.
 
 ## Beitragen
 

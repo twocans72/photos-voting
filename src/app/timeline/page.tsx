@@ -526,7 +526,6 @@ function AlbumDialog({ items, onClose, onPick, onRemove }: { items: Item[]; onCl
   return (
     <Dialog title={t.tlAdd} onClose={onClose}>
       <input className="field" autoFocus placeholder={t.tlFindAlbum} aria-label={t.tlFindAlbum} value={find} onChange={(e) => setFind(e.target.value)} />
-      {items.some((p) => p.video) && <p style={{ margin: '12px 0 0', fontSize: 14, color: 'var(--muted)' }}>{t.tlVideos}</p>}
       <div className="tl-albums">
         {failed ? t.timelineFailed : !albums ? t.loading : null}
         {shown.map((a) => {

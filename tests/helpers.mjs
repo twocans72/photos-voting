@@ -25,10 +25,11 @@ export const GUEST = uuid(701)
  * Nachgestelltes Immich mit zwei Benutzern: Der Schlüssel «test» gehört dem Betreiber,
  * «gast» dem Benutzer für Beiträge. `im.guest` hält dessen Dateien, `im.log` die Aufrufe,
  * `im.timeline` je Monat die Bilder der Timeline ([{ id, ratio, video, at, offset }]), auch solche ohne Album,
+ * `im.films` je Video, was /video/playback herausgibt,
  * `im.meta` je Bild abweichende Angaben (exifInfo, tags, people, updatedAt, localDateTime).
  */
 function fakeImmich(albums) {
-  const im = { guest: new Map(), shared: new Set(), originals: new Map(), meta: new Map(), timeline: {}, log: [], failAdd: false, next: 5000 }
+  const im = { guest: new Map(), shared: new Set(), originals: new Map(), meta: new Map(), films: new Map(), timeline: {}, log: [], failAdd: false, next: 5000 }
   const trashed = (id) => im.guest.get(id)?.trashed
   const describe = (id, i) => {
     const date = new Date(Date.UTC(2026, 5, 1, 12, i)).toISOString()
@@ -146,13 +147,13 @@ function fakeImmich(albums) {
       }
       hit = req.url.match(/^\/api\/assets\/([0-9a-f-]+)\/video\/playback$/)
       if (hit) {
-        const [, from, to] = req.headers.range?.match(/^bytes=(\d+)-(\d+)$/) || []
-        const film = Buffer.from('0123456789')
+        const film = im.films.get(hit[1]) || Buffer.from('0123456789')
+        const [, from, to = film.length - 1] = req.headers.range?.match(/^bytes=(\d+)-(\d+)?$/) || []
         res.setHeader('content-type', 'video/mp4')
         res.setHeader('accept-ranges', 'bytes')
         if (!from) return res.end(film)
         res.statusCode = 206
-        res.setHeader('content-range', `bytes ${from}-${to}/10`)
+        res.setHeader('content-range', `bytes ${from}-${to}/${film.length}`)
         return res.end(film.subarray(Number(from), Number(to) + 1))
       }
       if (req.url === '/api/albums') {
@@ -308,6 +309,7 @@ export async function startApp(albums, extraEnv = {}) {
   return {
     base,
     db,
+    dir,
     mails,
     immich,
     migrate,

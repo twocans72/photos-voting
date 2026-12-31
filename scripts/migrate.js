@@ -370,5 +370,23 @@ if (!hasColumn('albums', 'cover_fallback')) {
   console.log('✅ Migrated albums: added cover_fallback column')
 }
 
+// ── Videos (2026-12) ──
+// asset_video: welche Bilder der Alben Videos sind und woher sie abgespielt werden
+// (src/lib/videos.ts). Wegwerfbar wie die Kopien im Ordner «videos» neben der Datenbank.
+// duration in Millisekunden, size = Grösse des Originals in Bytes.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS asset_video (
+    asset_id TEXT PRIMARY KEY,
+    duration INTEGER,
+    size INTEGER,
+    state TEXT NOT NULL DEFAULT 'new'
+  );
+`)
+// videos_seen = 0: Die Videos dieses Albums sind noch nicht erfasst; die vorhandenen lösen keine Mail aus.
+if (!hasColumn('albums', 'videos_seen')) {
+  db.exec(`ALTER TABLE albums ADD COLUMN videos_seen INTEGER NOT NULL DEFAULT 0`)
+  console.log('✅ Migrated albums: added videos_seen column')
+}
+
 console.log('✅ Database migrated:', dbPath)
 db.close()

@@ -207,7 +207,7 @@ test('die Sammelmail zeigt jedem Konto nur sein Neues, mit gültigem Bildlink', 
   const first = Object.fromEntries(app.mails.slice(from).map((m) => [m.to, m.raw]))
   assert.match(first['familie@example.com'], /Neues Album mit 2 Fotos/)
   assert.match(first['reise@example.com'], /Neues Album mit 3 Fotos/)
-  assert.match(first['fremd@example.com'], /Neues Album mit 1 Fotos/)
+  assert.match(first['fremd@example.com'], /Neues Album mit 1 Foto\b/)
   for (const raw of Object.values(first)) assert.ok(!raw.includes(BLURRY))
 
   // Das Titelbild lädt ohne Anmeldung, aber nur mit unveränderter Signatur

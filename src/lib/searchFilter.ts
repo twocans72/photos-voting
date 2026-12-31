@@ -23,7 +23,7 @@ export interface SearchAlbum {
 }
 
 /** Reihenfolge wie auf der Seite; die Schlüssel stehen auch in der Adresse. */
-export const CATEGORIES = ['album', 'year', 'country', 'place', 'tag', 'person', 'camera', 'lens', 'by', 'level', 'fav'] as const
+export const CATEGORIES = ['album', 'type', 'year', 'country', 'place', 'tag', 'person', 'camera', 'lens', 'by', 'level', 'fav'] as const
 export type Category = (typeof CATEGORIES)[number]
 const EVERY: Category[] = ['tag', 'person']
 
@@ -44,6 +44,8 @@ function valuesOf(p: Found, c: Category, own: Own): string[] {
   switch (c) {
     case 'album':
       return p.albums.map(String)
+    case 'type':
+      return [p.video ? 'video' : 'photo']
     case 'year':
       return one(p.day.slice(0, 4))
     case 'country':

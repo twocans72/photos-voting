@@ -7,6 +7,7 @@ import { getAlbums, getAlbumAssets, ImmichAsset } from './immich'
 import { digestMail, DigestItem, mailConfigured, sendMail } from './mail'
 import { assetSql, countSql, coverSql, Viewer, viewerFor } from './access'
 import { getSetting, setSetting } from './settings'
+import { noteVideos, prepareVideos } from './videos'
 
 const MIN = 60 * 1000
 const QUIET_PERIOD = 60 * MIN // so lange muss Ruhe sein, bevor Neues verschickt wird
@@ -54,11 +55,14 @@ export async function syncAlbums(): Promise<number> {
 /**
  * Hält fest, welche Bilder ein Album enthält. Der erste Stand eines Albums ist
  * die Ausgangslage (first_seen = 0, gilt als gemeldet); alles, was später
- * dazukommt, ist «neu» und landet in der nächsten Sammelmail.
+ * dazukommt, ist «neu» und landet in der nächsten Sammelmail. Videos zeigt die
+ * Website erst seit Ende 2026: Was ein Album da schon enthielt, gehört ebenfalls
+ * zur Ausgangslage (albums.videos_seen).
  */
 export function recordAssets(albumId: number, assets: ImmichAsset[]): number {
   guardGuestAssets(assets)
   markChanged(assets)
+  noteVideos(assets)
   const assetIds = assets.map((a) => a.id)
   if (assetIds.length === 0) return 0
   const db = getDb()
@@ -66,6 +70,8 @@ export function recordAssets(albumId: number, assets: ImmichAsset[]): number {
     (db.prepare('SELECT asset_id FROM album_assets WHERE album_id = ?').all(albumId) as { asset_id: string }[]).map((r) => r.asset_id)
   )
   const baseline = have.size === 0
+  const old = !(db.prepare('SELECT videos_seen FROM albums WHERE id = ?').get(albumId) as { videos_seen: number } | undefined)?.videos_seen
+  const videos = new Set(assets.filter((a) => a.type === 'VIDEO').map((a) => a.id))
   const now = Date.now()
   const insert = db.prepare('INSERT OR IGNORE INTO album_assets (album_id, asset_id, first_seen, notified) VALUES (?, ?, ?, ?)')
   const remove = db.prepare('DELETE FROM album_assets WHERE album_id = ? AND asset_id = ?')
@@ -74,20 +80,25 @@ export function recordAssets(albumId: number, assets: ImmichAsset[]): number {
   const tx = db.transaction(() => {
     for (const id of assetIds) {
       if (!have.has(id)) {
-        insert.run(albumId, id, baseline ? 0 : now, baseline ? 1 : 0)
-        added++
+        const known = baseline || (old && videos.has(id))
+        insert.run(albumId, id, known ? 0 : now, known ? 1 : 0)
+        if (!known) added++
       }
     }
     for (const id of Array.from(have)) if (!wanted.has(id)) remove.run(albumId, id)
+    if (old) db.prepare('UPDATE albums SET videos_seen = 1 WHERE id = ?').run(albumId)
   })
   tx()
-  return baseline ? 0 : added
+  return added
 }
+
+/** Was die Website zeigt: Fotos und Videos, keine reinen Tondateien. */
+export const isShown = (a: ImmichAsset) => a.type === 'IMAGE' || a.type === 'VIDEO'
 
 /** Bildliste eines Albums sofort nachführen. */
 export async function syncAlbumAssets(albumId: number, immichId: string): Promise<void> {
   const assets = await getAlbumAssets(immichId, false)
-  recordAssets(albumId, assets.filter((a) => a.type === 'IMAGE'))
+  recordAssets(albumId, assets.filter(isShown))
 }
 
 /** Auch ausgeschaltete Alben: Der Admin sucht über alle, und ihre Bilder sieht sonst niemand. */
@@ -109,14 +120,14 @@ function digestItems(viewer: Viewer): DigestItem[] {
   const text = `COALESCE(NULLIF(a.title_de, ''), a.title) AS title, NULLIF(a.title_en, '') AS titleEn, ${coverSql(viewer, 'a')} AS coverAssetId`
   const albums = db
     .prepare(
-      `SELECT a.id AS albumId, ${text}, ${countSql(viewer, 'a.id')} AS count
+      `SELECT a.id AS albumId, ${text}, ${countSql(viewer, 'a.id')} AS count, ${countSql(viewer, 'a.id', true)} AS videos
        FROM albums a WHERE a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(a.announced, 0) = 0 ORDER BY a.sort_order ASC`
     )
     .all() as Omit<DigestItem, 'isNewAlbum'>[]
   const photos = db
     .prepare(
-      `SELECT a.id AS albumId, ${text}, COUNT(*) AS count
-       FROM album_assets aa JOIN albums a ON a.id = aa.album_id
+      `SELECT a.id AS albumId, ${text}, COUNT(*) AS count, COUNT(v.asset_id) AS videos
+       FROM album_assets aa JOIN albums a ON a.id = aa.album_id LEFT JOIN asset_video v ON v.asset_id = aa.asset_id
        WHERE aa.notified = 0 AND a.is_visible = 1 AND a.gone_at IS NULL AND COALESCE(a.announced, 0) = 1
          AND ${assetSql(viewer, 'aa.asset_id', 'aa.album_id')}
          AND NOT EXISTS (SELECT 1 FROM contributions con WHERE con.asset_id = aa.asset_id AND con.user_id = ?)
@@ -207,6 +218,8 @@ export async function runTick(): Promise<{ albums: number; digest: string } | { 
       console.error('[suche] Bilddaten konnten nicht gelesen werden:', err)
     }
     const digest = await maybeSendDigest()
+    // Kann beim ersten Mal lange dauern, der Takt wartet nicht darauf
+    void prepareVideos().catch((err) => console.error('[video] Vorbereiten fehlgeschlagen:', err))
     return { albums, digest }
   } finally {
     running = false

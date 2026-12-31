@@ -1,12 +1,14 @@
 import { canSeeAsset, downloadable, Viewer } from './access'
+import { getDb } from './db'
 import { IMMICH_API_KEY, IMMICH_URL } from './immich'
 import { Clean, stripMetadata } from './strip'
 
 export const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Welche dieser Bilder darf der Betrachter herunterladen? Der Admin alle, auch aus der Timeline ohne Album. */
+/** Welche dieser Bilder darf der Betrachter herunterladen? Videos noch niemand. Der Admin alle, auch aus der Timeline ohne Album. */
 export function allowedDownloads(viewer: Viewer, ids: string[]): string[] {
-  const real = Array.from(new Set(ids)).filter((id) => ASSET_ID.test(id))
+  const video = getDb().prepare('SELECT 1 FROM asset_video WHERE asset_id = ?')
+  const real = Array.from(new Set(ids)).filter((id) => ASSET_ID.test(id) && !video.get(id))
   if (viewer.all) return real
   const ok = downloadable(viewer, real)
   return real.filter((id) => ok.has(id) && canSeeAsset(viewer, id))
