@@ -48,7 +48,7 @@ export default function PrivacyPage() {
             <p>
               Gespeichert wird die Originaldatei mit allem, was die Kamera hineingeschrieben hat, oft auch dem Aufnahmeort. Die Seite zeigt den Ort nie an. Hat eine Gruppe das Recht zum
               Herunterladen, bekommen ihre Mitglieder die Fotos, die für sie freigegeben sind, in voller Grösse, aber ohne Ort und Kameradaten. Gelöschte Fotos verschwinden sofort von der Seite und
-              liegen danach noch einige Zeit im Papierkorb des Servers. Videos lassen sich nur ansehen, in einer Fassung ohne Ort. Bricht das Hochladen eines Videos ab, löscht der Server den Rest nach
+              liegen danach noch einige Zeit im Papierkorb des Servers. Videos gibt es nur in einer Fassung ohne Ort, zum Ansehen und Herunterladen. Bricht das Hochladen eines Videos ab, löscht der Server den Rest nach
               einem Tag.
             </p>
 
@@ -105,7 +105,7 @@ export default function PrivacyPage() {
             <p>
               The original file is stored with everything the camera wrote into it, often including the location. The site never shows the location. If a group is allowed to download, its members get
               the photos shared with them in full size, but without location and camera data. Deleted photos disappear from the site immediately and stay in the server&apos;s bin for some time.
-              Videos can only be watched, in a version without the location. If a video upload is interrupted, the server deletes the partial file after a day.
+              Videos are only available in a version without the location, for watching and downloading. If a video upload is interrupted, the server deletes the partial file after a day.
             </p>
 
             <h2>Emails</h2>

@@ -15,7 +15,7 @@ import { ZoomPhoto } from '@/components/ZoomPhoto'
 import { IconAlbum, IconCheck, IconClose, IconDownload, IconNext, IconPrev, IconTrash, SiteFooter, SiteHeader } from '@/components/ui'
 
 /** `albums`: Alben der Website, in denen es liegt */
-type Item = TimelineItem & { albums: number[] }
+type Item = TimelineItem & { albums: number[]; dl: boolean }
 interface Month {
   month: string
   count: number
@@ -259,10 +259,10 @@ export default function TimelinePage() {
 
   /** Auswahl herunterladen, in der Reihenfolge der Timeline. */
   const save = () => {
-    const photos = Array.from(selected.values()).filter((p) => !p.video).sort((a, b) => b.day.localeCompare(a.day))
+    const photos = Array.from(selected.values()).filter((p) => p.dl).sort((a, b) => b.day.localeCompare(a.day))
     if (photos.length < selected.size) setToast({ text: t.dlNoVideo })
     if (!photos.length) return
-    download(photos.map((p) => p.id))
+    download(photos.map((p) => ({ id: p.id, video: p.video })))
     clear()
   }
 
@@ -669,7 +669,7 @@ function Large({ item, go, onClose, onAsk, quiet }: { item: Item; go: (d: 1 | -1
           </span>
         ))}
       </div>
-      {!item.video && (
+      {item.dl && (
         <a className="glass fround save" href={`/api/download/${item.id}`} download aria-label={t.download} title={t.download}>
           <IconDownload />
         </a>

@@ -172,8 +172,8 @@ function GroupCard({ group, act }: { group: Group; act: (url: string, method: st
       <label className="flex items-start gap-2 text-sm text-text-primary cursor-pointer">
         <input type="checkbox" className="mt-1" checked={!!group.can_download} onChange={(e) => act(url, 'PATCH', { can_download: e.target.checked })} />
         <span>
-          Mitglieder dürfen Fotos herunterladen
-          <span className="block text-text-muted text-xs">Volle Grösse, ohne Standort und Kameradaten. Gilt für alle Fotos, die für diese Gruppe freigegeben sind, auch für Beiträge anderer.</span>
+          Mitglieder dürfen Fotos und Videos herunterladen
+          <span className="block text-text-muted text-xs">Fotos in voller Grösse, Videos in höchstens 1080p, ohne Standort und Kameradaten. Gilt für alles, was für diese Gruppe freigegeben ist, auch für Beiträge anderer.</span>
         </span>
       </label>
       <label className="flex items-start gap-2 text-sm text-text-primary cursor-pointer">

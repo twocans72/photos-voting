@@ -88,7 +88,7 @@ export function SelectionBar({ selection, onRemove }: { selection: Selection; on
         title={t.download}
         disabled={n === 0}
         onClick={() => {
-          download(chosen.map((p) => p.id))
+          download(chosen.map((p) => ({ id: p.id, video: !!p.video })))
           clear()
         }}
       >

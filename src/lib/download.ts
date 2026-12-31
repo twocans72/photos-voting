@@ -1,13 +1,14 @@
 import { canSeeAsset, downloadable, Viewer } from './access'
 import { IMMICH_API_KEY, IMMICH_URL } from './immich'
 import { Clean, stripMetadata } from './strip'
-import { isVideo } from './videos'
+import { isVideo, openVideo, videoInfo } from './videos'
 
 export const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Welche dieser Bilder darf der Betrachter herunterladen? Videos noch niemand. Der Admin alle, auch aus der Timeline ohne Album. */
+/** Welche dieser Bilder darf der Betrachter herunterladen? Videos erst, wenn es eine Fassung ohne Aufnahmeort gibt. Der Admin alle, auch aus der Timeline ohne Album. */
 export function allowedDownloads(viewer: Viewer, ids: string[]): string[] {
-  const real = Array.from(new Set(ids)).filter((id) => ASSET_ID.test(id) && !isVideo(id))
+  const videos = videoInfo()
+  const real = Array.from(new Set(ids)).filter((id) => ASSET_ID.test(id) && videos.get(id)?.ready !== false)
   if (viewer.all) return real
   const ok = downloadable(viewer, real)
   return real.filter((id) => ok.has(id) && canSeeAsset(viewer, id))
@@ -32,5 +33,13 @@ export async function cleanFile(assetId: string): Promise<Clean | null> {
   }
   return null
 }
+
+/** Dieselbe Fassung wie beim Abspielen, als Datei: höchstens 1080p, ohne Aufnahmeort. Null, wenn es (noch) keine gibt. */
+export async function cleanVideo(assetId: string, range: string | null, signal: AbortSignal): Promise<Response | null> {
+  const res = await openVideo(assetId, range, signal).catch(() => null)
+  res?.headers.set('Content-Disposition', `attachment; filename="${fileName(assetId, 'mp4')}"`)
+  return res
+}
+export { isVideo }
 
 export const fileName = (assetId: string, ext: string) => `peduzzi-photos-${assetId.slice(0, 8)}.${ext}`
