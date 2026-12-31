@@ -45,7 +45,7 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
       else if (e.target instanceof HTMLVideoElement && e.key.startsWith('Arrow')) return // im Video spulen die Pfeile
       else if (e.key === 'ArrowLeft') go(-1)
       else if (e.key === 'ArrowRight') go(1)
-      else if (canRate && ['1', '2', '3', '4'].includes(e.key)) onRate(photo.id, Number(e.key))
+      else if (canRate && !photo.video && ['1', '2', '3', '4'].includes(e.key)) onRate(photo.id, Number(e.key))
       else if (e.key === 'f' || e.key === 'F') onFav(photo.id)
     }
     window.addEventListener('keydown', onKey)
@@ -53,6 +53,7 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
   })
 
   if (!photo) return null
+  const rates = canRate && !photo.video // Videos bekommen nur Herzen
   const my = mine[photo.id] || 0
   const fav = favs.has(photo.id)
   const counts = all[photo.id]
@@ -67,7 +68,7 @@ export function Focus({ photos, index, setIndex, onClose, mine, favs, all, canRa
         <button className="glass fround" aria-label={t.prev} onClick={() => go(-1)}>
           <IconPrev />
         </button>
-        {canRate &&
+        {rates &&
           [1, 2, 3, 4].map((v) => (
             <button key={v} className={`glass fbtn${my === v ? ' on' : ''}`} aria-pressed={my === v} onClick={() => onRate(photo.id, my === v ? 0 : v)}>
               <span className="e" aria-hidden="true">

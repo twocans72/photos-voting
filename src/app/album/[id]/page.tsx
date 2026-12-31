@@ -242,7 +242,7 @@ export default function AlbumPage() {
   const total = useMemo(() => Object.values(all).reduce((s, c) => s + c[0] + c[1] + c[2] + c[3], 0), [all])
   const focusIndex = focusId ? shown.findIndex((p) => p.id === focusId) : -1
   const canRate = !!album?.open
-  // Videos bewertet man in der grossen Ansicht, nicht in der Schnellbewertung
+  // Videos lassen sich nicht bewerten, nur als Favorit merken
   const stills = useMemo(() => (photos || []).filter((p) => !p.video), [photos])
   const selection = useSelection(shown, focusIndex >= 0 || kompass || upload)
 

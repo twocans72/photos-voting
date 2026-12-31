@@ -63,7 +63,7 @@ function valuesOf(p: Found, c: Category, own: Own): string[] {
     case 'by':
       return one(p.by)
     case 'level':
-      return [String(own.mine[p.id] || 0)]
+      return p.video ? [] : [String(own.mine[p.id] || 0)] // Videos haben keine Stimmen, auch nicht «unbewertet»
     case 'fav':
       return own.favs.has(p.id) ? ['1'] : []
   }

@@ -174,7 +174,7 @@ export function Wall({ photos, levels, mine, favs, canRate, onRate, onFav, onFoc
           const holding = hold && hold.id === p.id && hold.hl >= 0 ? hold.hl : -1
           const big = (cols / n) * width > 300
           const fav = favs.has(p.id)
-          const rates = canRate && !p.video // Videos bewertet man in der grossen Ansicht
+          const rates = canRate && !p.video // Videos bekommen nur Herzen
           const exif = [p.video ? t.videoBy(p.by) : t.photoBy(p.by), exifLine(p)].filter(Boolean).join(' · ')
           return (
             <div

@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
+import { isVideo } from '@/lib/videos'
 import { cookieOptions, COOKIE_NAMES, getUser, getVisitor, ipHash, randomToken } from '@/lib/users'
 import { contributionsOf, mayContribute } from '@/lib/contributions'
 import { getVotingStatus } from '@/types'
@@ -90,6 +91,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   if (!canSeeAsset(viewer, assetId, album.id)) {
     return NextResponse.json({ error: 'unknown_asset' }, { status: 400 })
   }
+
+  if (isVideo(assetId)) return NextResponse.json({ error: 'video' }, { status: 400 })
 
   const now = Date.now()
   const ip = ipHash(request.headers)

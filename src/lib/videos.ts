@@ -39,6 +39,8 @@ export function noteVideos(assets: ImmichAsset[]): void {
   })()
 }
 
+export const isVideo = (id: string) => !!getDb().prepare('SELECT 1 FROM asset_video WHERE asset_id = ?').get(id)
+
 /** Alle bekannten Videos: Dauer in Sekunden und ob es schon etwas zum Abspielen gibt. */
 export function videoInfo(): Map<string, { sec: number | null; ready: boolean }> {
   const rows = getDb().prepare('SELECT asset_id, duration, state FROM asset_video').all() as { asset_id: string; duration: number | null; state: State }[]

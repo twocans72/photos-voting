@@ -58,7 +58,7 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 
 ## Videos
 
-Videos stehen in Alben, Suche und Favoriten zwischen den Fotos, mit denselben Rechten (`assetSql()`). Antippen spielt sie ab; bewertet werden sie in der grossen Ansicht, in der Schnellbewertung kommen sie nicht vor. Hochladen, Herunterladen und damit auch Auswählen geht noch nicht; aus einem Album nimmt man sie in der Timeline. Logik: `src/lib/videos.ts`, Auslieferung `/api/video/<id>`.
+Videos stehen in Alben, Suche und Favoriten zwischen den Fotos, mit denselben Rechten (`assetSql()`). Antippen öffnet und spielt sie ab, ein Klick ins Bild pausiert. Bewerten lassen sie sich nicht, nur als Favorit merken (Vorgabe Renzo, 31.12.2026); das Herz setzt darum bei Videos keine Stimme, und für die Verlosung zählen sie nicht. Hochladen, Herunterladen und damit auch Auswählen geht noch nicht; aus einem Album nimmt man sie in der Timeline. Logik: `src/lib/videos.ts`, Auslieferung `/api/video/<id>`.
 
 - **Nie das Original:** Immich gibt seine Webfassung heraus, und wenn es keine gibt, das Original samt Aufnahmeort. Die Website vergleicht darum bei jedem Abruf die Dateigrösse mit der des Originals und verweigert dieses.
 - **Eigene Kopie:** Ist das Original schon H.264, legt der Takt mit ffmpeg eine Kopie nur mit Bild und Ton an, ohne Neuberechnung, im Ordner `videos` neben der Datenbank. Der Ordner ist wegwerfbar, Fehlendes entsteht beim nächsten Takt neu. Er braucht etwa so viel Platz wie diese Originale.

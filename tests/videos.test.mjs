@@ -136,9 +136,11 @@ test('Videos lassen sich nicht herunterladen, auch nicht über das Vorschaubild'
   for (const c of [family, admin]) assert.equal((await c.file(`/api/download/${RAW}`)).status, 404)
 })
 
-test('Stimmen, Favoriten und Suche kennen Videos', async () => {
-  assert.equal((await family.req(`/api/albums/${album}/ratings`, 'POST', { assetId: RAW, value: 3 })).status, 200)
-  assert.equal((await family.req('/api/favorites', 'POST', { albumId: album, assetId: RAW, on: true })).status, 200)
+test('Videos: Favorit ja, Stimme nein, und die Suche kennt sie', async () => {
+  assert.equal((await family.req(`/api/albums/${album}/ratings`, 'POST', { assetId: RAW, value: 3 })).status, 400)
+  const heart = await family.req('/api/favorites', 'POST', { albumId: album, assetId: RAW, on: true })
+  assert.deepEqual([heart.status, heart.data.rating], [200, null])
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM ratings').get().n, 0)
   assert.equal((await family.req('/api/favorites')).data[0].video, 1)
   const found = (await family.req('/api/search')).data.photos
   assert.equal(found.find((p) => p.id === RAW).video.sec, 61)
