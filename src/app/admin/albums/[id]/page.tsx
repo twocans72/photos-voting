@@ -55,6 +55,7 @@ export default function AdminAlbumDetailPage() {
   const [participants, setParticipants] = useState<Participant[]>([])
   const [loading, setLoading] = useState(true)
   const [drawing, setDrawing] = useState(false)
+  const [rights, setRights] = useState(0) // zählt Änderungen an den Gruppen des Albums
   const [tab, setTab] = useState<'rights' | 'photos' | 'lottery'>('rights')
 
   const load = async () => {
@@ -123,7 +124,7 @@ export default function AdminAlbumDetailPage() {
 
       <main className="px-8 py-8 max-w-6xl mx-auto">
         <TextsEditor album={album} onSaved={load} />
-        <AlbumGroups albumId={albumId} visible={!!album.is_visible} />
+        <AlbumGroups albumId={albumId} visible={!!album.is_visible} onSaved={() => setRights((n) => n + 1)} />
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <StatCard label="Stimmen" value={album.vote_count} />
@@ -163,7 +164,7 @@ export default function AdminAlbumDetailPage() {
           </div>
         </div>
 
-        {tab === 'rights' && <PhotoRights albumId={albumId} />}
+        {tab === 'rights' && <PhotoRights albumId={albumId} version={rights} />}
 
         {tab === 'photos' && (
           <div className="space-y-1">

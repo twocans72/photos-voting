@@ -13,7 +13,15 @@ interface PhotoRow {
   id: string
   credit: string | null
   contributed: boolean // über die Website hochgeladen
-  groups: number[] | null // null = wie Album, [] = nur du
+  /** null = wie Album. `follows`: folgt dem Album, plus `groups`, ohne `hidden`; sonst sehen es genau `groups`. */
+  rights: { follows: boolean; groups: number[]; hidden: number[] } | null
+}
+
+/** Weicht das Bild von den Gruppen dieses Albums ab? */
+function deviation(p: PhotoRow, album: number[]): { more: number[]; less: number[] } {
+  if (!p.rights) return { more: [], less: [] }
+  const { follows, groups, hidden } = p.rights
+  return { more: groups.filter((g) => !album.includes(g)), less: album.filter((g) => !groups.includes(g) && (!follows || hidden.includes(g))) }
 }
 
 async function send(url: string, method: string, body: unknown): Promise<string | null> {
@@ -23,7 +31,7 @@ async function send(url: string, method: string, body: unknown): Promise<string 
 }
 
 /** Gruppen des Albums ankreuzen; gespeichert wird sofort. */
-export function AlbumGroups({ albumId, visible }: { albumId: string; visible: boolean }) {
+export function AlbumGroups({ albumId, visible, onSaved }: { albumId: string; visible: boolean; onSaved: () => void }) {
   const [groups, setGroups] = useState<Group[]>([])
   const [chosen, setChosen] = useState<number[] | null>(null)
   const [contribute, setContribute] = useState<number[]>([])
@@ -51,6 +59,7 @@ export function AlbumGroups({ albumId, visible }: { albumId: string; visible: bo
     const err = await send(`/api/admin/albums/${albumId}/groups`, 'PUT', { groupIds: next })
     setError(err)
     if (err) load()
+    else onSaved()
   }
   const toggleContribute = async (id: number) => {
     const next = contribute.includes(id) ? contribute.filter((c) => c !== id) : [...contribute, id]
@@ -108,14 +117,14 @@ type Show = 'all' | 'custom' | 'credit' | 'contributed'
 const PAGE = 200
 
 /** Bilder mehrfach auswählen und festlegen, wer sie sieht und von wem sie sind. */
-export function PhotoRights({ albumId }: { albumId: string }) {
+export function PhotoRights({ albumId, version }: { albumId: string; version: number }) {
   const [photos, setPhotos] = useState<PhotoRow[] | null>(null)
   const [groups, setGroups] = useState<Group[]>([])
   const [stale, setStale] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [show, setShow] = useState<Show>('all')
   const [limit, setLimit] = useState(PAGE)
-  const [pick, setPick] = useState<number[]>([])
+  const [album, setAlbum] = useState<number[]>([]) // Gruppen, die das Album sehen
   const [credit, setCredit] = useState('')
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -130,13 +139,16 @@ export function PhotoRights({ albumId }: { albumId: string }) {
     const data = await p.json()
     setPhotos(data.photos)
     setStale(data.stale)
-    setGroups((await g.json()).groups)
+    const { groups, chosen } = await g.json()
+    setGroups(groups)
+    setAlbum(chosen)
   }, [albumId])
   useEffect(() => {
     load()
-  }, [load])
+  }, [load, version])
 
-  const shown = useMemo(() => (photos || []).filter((p) => (show === 'custom' ? p.groups !== null : show === 'credit' ? p.credit !== null : show === 'contributed' ? p.contributed : true)), [photos, show])
+  const differs = useCallback((p: PhotoRow) => { const d = deviation(p, album); return d.more.length + d.less.length > 0 }, [album])
+  const shown = useMemo(() => (photos || []).filter((p) => (show === 'custom' ? differs(p) : show === 'credit' ? p.credit !== null : show === 'contributed' ? p.contributed : true)), [photos, show, differs])
   const names = useMemo(() => Array.from(new Set((photos || []).map((p) => p.credit).filter(Boolean))) as string[], [photos])
   const nameOf = (id: number) => groups.find((g) => g.id === id)?.name || '?'
 
@@ -160,13 +172,14 @@ export function PhotoRights({ albumId }: { albumId: string }) {
     last.current = null
   }
 
-  const apply = async (body: { groups?: number[] | null; credit?: string | null }, text: string) => {
+  const apply = async (body: { groups?: number[] | null; change?: string; group?: number; credit?: string | null }, text: string) => {
     setBusy(true)
     const n = selected.size
     const err = await send('/api/admin/photos', 'POST', { assetIds: Array.from(selected), ...body })
     if (!err) {
       await load()
-      setSelected(new Set())
+      // Nach einem Häkchen bleibt die Auswahl, damit man das nächste setzen oder es zurücknehmen kann
+      if (!body.change) setSelected(new Set())
     }
     setMessage(err ? { text: err, bad: true } : { text: `${n} ${n === 1 ? 'Bild' : 'Bilder'}: ${text}` })
     setBusy(false)
@@ -189,11 +202,26 @@ export function PhotoRights({ albumId }: { albumId: string }) {
   const chip = (on: boolean) => `px-3 py-1 text-xs border transition-colors ${on ? 'border-accent text-accent' : 'border-surface-3 text-text-muted hover:text-text-secondary'}`
   const none = selected.size === 0 || busy
 
+  // Je Gruppe, bei wie vielen gewählten Bildern sie dazukommt oder ausgenommen ist
+  const chosen = photos.filter((p) => selected.has(p.id))
+  const deviations = chosen.map((p) => deviation(p, album))
+  const count = (key: 'more' | 'less', id: number) => deviations.filter((d) => d[key].includes(id)).length
+  // Was öffentlich ist, sehen alle: Andere Gruppen dazunehmen oder ausnehmen ändert dann nichts
+  const publicId = groups.find((g) => g.is_public)?.id
+  const isPublic = publicId !== undefined && (album.includes(publicId) ? count('less', publicId) === 0 : chosen.length > 0 && count('more', publicId) === chosen.length)
+  const rows = (['more', 'less'] as const).map((key) => ({
+    key,
+    title: key === 'more' ? 'Zusätzlich sichtbar für' : 'Nicht sichtbar für',
+    groups: groups.filter((g) => album.includes(g.id) === (key === 'less') && (!isPublic || g.is_public || count(key, g.id) > 0)),
+  }))
+  const flip = (key: 'more' | 'less', g: Group, all: boolean) =>
+    apply({ change: key === 'more' ? (all ? 'unshow' : 'show') : all ? 'unhide' : 'hide', group: g.id }, `${(key === 'more') !== all ? 'sichtbar' : 'nicht sichtbar'} für ${g.name}`)
+
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <button className={chip(show === 'all')} onClick={() => switchShow('all')}>Alle ({photos.length})</button>
-        <button className={chip(show === 'custom')} onClick={() => switchShow('custom')}>Abweichend vom Album ({photos.filter((p) => p.groups !== null).length})</button>
+        <button className={chip(show === 'custom')} onClick={() => switchShow('custom')}>Abweichend vom Album ({photos.filter(differs).length})</button>
         <button className={chip(show === 'credit')} onClick={() => switchShow('credit')}>Anderer Name ({photos.filter((p) => p.credit !== null).length})</button>
         {photos.some((p) => p.contributed) && (
           <button className={chip(show === 'contributed')} onClick={() => switchShow('contributed')}>Beiträge ({photos.filter((p) => p.contributed).length})</button>
@@ -214,20 +242,30 @@ export function PhotoRights({ albumId }: { albumId: string }) {
           )}
           {message && <span className={`text-xs ${message.bad ? 'text-red-400' : 'text-green-400'}`}>{message.text}</span>}
         </div>
+        {rows.filter((r) => r.groups.length > 0).map((r) => (
+          <div key={r.key} role="group" aria-label={r.title} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-text-muted w-44">{r.title}:</span>
+            {r.groups.map((g) => {
+              const n = count(r.key, g.id)
+              const all = n > 0 && n === chosen.length
+              return (
+                <label key={g.id} className={`flex items-center gap-2 text-text-primary ${none ? 'opacity-50' : 'cursor-pointer'}`}>
+                  <input type="checkbox" disabled={none} checked={all} ref={(el) => { if (el) el.indeterminate = n > 0 && !all }} onChange={() => flip(r.key, g, all)} />
+                  {g.name}
+                  {n > 0 && !all && <span className="text-text-muted text-xs">({n} von {chosen.length})</span>}
+                </label>
+              )
+            })}
+          </div>
+        ))}
+        {isPublic && groups.length > 1 && <p className="text-text-muted text-xs">Öffentliche Fotos sehen alle, darum steht hier keine andere Gruppe.</p>}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="text-text-muted w-24">Sichtbar für</span>
-          {groups.map((g) => (
-            <label key={g.id} className="flex items-center gap-2 cursor-pointer text-text-primary">
-              <input type="checkbox" checked={pick.includes(g.id)} onChange={() => setPick((c) => (c.includes(g.id) ? c.filter((x) => x !== g.id) : [...c, g.id]))} />
-              {g.name}
-            </label>
-          ))}
-          <button className="btn-primary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none || pick.length === 0} onClick={() => apply({ groups: pick }, `sichtbar für ${pick.map(nameOf).join(', ')}`)}>Nur für diese Gruppen</button>
-          <button className="btn-secondary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none} onClick={() => apply({ groups: [] }, 'nur für dich')}>Nur ich</button>
+          <span className="text-text-muted w-44">Alles auf einmal:</span>
           <button className="btn-secondary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none} onClick={() => apply({ groups: null }, 'wie das Album')}>Wie Album</button>
+          <button className="btn-secondary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none} onClick={() => apply({ groups: [] }, 'nur für dich')}>Nur ich</button>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <label htmlFor="credit" className="text-text-muted w-24">Foto von</label>
+          <label htmlFor="credit" className="text-text-muted w-44">Foto von:</label>
           <input id="credit" list="credit-names" value={credit} maxLength={80} onChange={(e) => setCredit(e.target.value)} className="bg-surface-2 border border-surface-3 px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent" />
           <datalist id="credit-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
           <button className="btn-primary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none || !credit.trim()} onClick={() => apply({ credit: credit.trim() }, `Foto von ${credit.trim()}`)}>Namen setzen</button>
@@ -244,7 +282,16 @@ export function PhotoRights({ albumId }: { albumId: string }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/api/proxy/thumbnail/${p.id}`} alt="" loading="lazy" draggable={false} className="w-full object-cover bg-surface-2" style={{ aspectRatio: '4 / 3' }} />
               <span className="block px-1 py-1 text-xs truncate">
-                {p.groups === null ? <span className="text-text-muted">wie Album</span> : p.groups.length === 0 ? <span className="text-red-400">nur ich</span> : <span className="text-yellow-400">{p.groups.map(nameOf).join(', ')}</span>}
+                {p.rights && !p.rights.follows && p.rights.groups.length === 0 ? (
+                  <span className="text-red-400">nur ich</span>
+                ) : differs(p) ? (
+                  <>
+                    {deviation(p, album).more.map((g) => <span key={g} className="text-green-400">+ {nameOf(g)} </span>)}
+                    {deviation(p, album).less.map((g) => <span key={g} className="text-red-400">− {nameOf(g)} </span>)}
+                  </>
+                ) : (
+                  <span className="text-text-muted">wie Album</span>
+                )}
                 {p.credit && <span className="text-text-secondary"> · {p.credit}</span>}
               </span>
             </button>

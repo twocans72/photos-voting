@@ -235,6 +235,58 @@ test('neue Bilder ohne Ausnahme sind sofort für die Gruppen des Albums da', asy
   assert.ok(!(await ids(anon, svalbard)).includes(NEW))
 })
 
+test('Abweichungen am Bild: zusätzlich sichtbar, nicht sichtbar, sonst folgt es dem Album', async () => {
+  const post = (body) => admin.req('/api/admin/photos', 'POST', { assetIds: [BEAR], ...body })
+  const change = async (change, group) => assert.equal((await post({ change, group })).status, 200)
+  const album = (groupIds) => admin.req(`/api/admin/albums/${svalbard}/groups`, 'PUT', { groupIds })
+  const check = async (expected, rights, text) => {
+    const list = await Promise.all([anon, stranger, family, traveller].map((c) => sees(c, BEAR)))
+    assert.deepEqual(list.map(Number).join(''), expected, text)
+    const row = (await admin.req(`/api/admin/albums/${svalbard}/photos`)).data.photos.find((p) => p.id === BEAR)
+    assert.deepEqual(row.rights, rights, text)
+  }
+  const delta = (groups, hidden) => ({ follows: true, groups, hidden })
+  await post({ groups: null })
+  await album([fam])
+  await check('0010', null, 'Ausgangslage')
+  await change('show', trav)
+  await check('0011', delta([trav], []), 'zusätzlich')
+  assert.ok(!(await ids(traveller, svalbard)).includes(uuid(6)), 'die übrigen Bilder bleiben ihnen verborgen')
+  await change('hide', fam)
+  await check('0001', delta([trav], [fam]), 'beides zusammen')
+  assert.ok(!(await family.req('/api/search')).data.photos.some((p) => p.id === BEAR))
+  assert.ok((await ids(family, svalbard)).includes(uuid(6)), 'die übrigen Bilder sehen sie weiterhin')
+  await album([])
+  await album([fam, trav])
+  await change('unshow', trav)
+  await check('0001', delta([], [fam]), 'folgt dem Album')
+  await change('unhide', fam)
+  await check('0011', null, 'ohne Abweichung wieder wie Album')
+
+  await album([pub, fam])
+  await change('hide', fam)
+  await check('1111', delta([], [fam]), 'öffentlich sehen es alle')
+  await change('hide', pub)
+  await change('unhide', fam)
+  await check('0010', delta([], [pub]), 'nur nicht öffentlich')
+  await change('show', pub)
+  await check('1111', delta([pub], []), 'dieselbe Gruppe steht nie auf beiden Seiten')
+
+  // Feste Freigaben («Nur ich», Beiträge) bleiben fest und folgen dem Album nicht
+  await post({ groups: [] })
+  await check('0000', { follows: false, groups: [], hidden: [] })
+  await change('show', trav)
+  await change('unhide', fam)
+  await check('0011', { follows: false, groups: [fam, trav], hidden: [] })
+  await change('hide', trav)
+  await check('0010', { follows: false, groups: [fam], hidden: [] })
+  await post({ groups: null })
+
+  for (const body of [{ change: 'show' }, { change: 'show', group: 999 }, { change: 'weg', group: fam }]) assert.equal((await post(body)).status, 400)
+  await album([fam, trav])
+  await check('0011', null)
+})
+
 test('eine gelöschte Gruppe macht nichts öffentlich', async () => {
   await admin.req(`/api/admin/groups/${trav}`, 'DELETE')
   assert.ok(!(await ids(family, svalbard)).includes(CREW))
@@ -248,7 +300,7 @@ test('Konto löschen nimmt auch die Gruppenzugehörigkeit mit', async () => {
 })
 
 test('Umstellung: sichtbare Alben werden öffentlich, andere nicht, und nur einmal', async () => {
-  for (const t of ['asset_credits', 'asset_groups', 'asset_access', 'album_groups', 'group_members', 'groups']) app.db.exec(`DROP TABLE ${t}`)
+  for (const t of ['asset_credits', 'asset_groups', 'asset_hidden', 'asset_access', 'album_groups', 'group_members', 'groups']) app.db.exec(`DROP TABLE ${t}`)
   app.db.exec("DELETE FROM settings WHERE key IN ('groups_v1', 'photographer')")
   app.migrate()
   const rows = () => app.db.prepare('SELECT album_id FROM album_groups ORDER BY album_id').all().map((r) => r.album_id)
