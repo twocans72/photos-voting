@@ -142,8 +142,8 @@ export async function timelineMonth(month: string): Promise<TimelineItem[]> {
   })
 }
 
-// Ändern darf die Website am Bestand des Betreibers nur zweierlei: Bilder in den
-// Papierkorb legen (und zurückholen) und zu Alben hinzufügen. Dafür gibt es einen
+// Ändern darf die Website am Bestand des Betreibers nur dreierlei: Bilder in den
+// Papierkorb legen (und zurückholen), zu Alben hinzufügen und aus Alben nehmen. Dafür gibt es einen
 // eigenen Schlüssel; der Leseschlüssel bleibt ein Leseschlüssel.
 const EDIT_KEY = process.env.IMMICH_EDIT_API_KEY || ''
 
@@ -167,6 +167,15 @@ export async function addOwnToAlbum(immichAlbumId: string, ids: string[]): Promi
   const already = r.filter((x) => !x.success && x.error === 'duplicate').length
   if (ids.length && added + already === 0) throw new ImmichApiError(403, `PUT /api/albums/…/assets (${r[0]?.error})`)
   return { added, already }
+}
+
+/** Nimmt Bilder aus einem Album; in Immich bleiben sie. Zählt, wie viele wirklich darin lagen. */
+export async function removeOwnFromAlbum(immichAlbumId: string, ids: string[]): Promise<number> {
+  const r = await call<{ success: boolean; error?: string }[]>(EDIT_KEY, 'DELETE', `/api/albums/${immichAlbumId}/assets`, { ids })
+  const refused = r.find((x) => !x.success && x.error !== 'not_found')
+  const removed = r.filter((x) => x.success).length
+  if (refused && removed === 0) throw new ImmichApiError(403, `DELETE /api/albums/…/assets (${refused.error})`)
+  return removed
 }
 
 // ── Hochladen ──

@@ -991,6 +991,18 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.tl-albums > div {
+  display: flex;
+  align-items: center;
+}
+.tl-albums .add:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.tl-albums b {
+  font-weight: 600;
+  color: var(--ink);
+}
 .tl-albums button {
   display: flex;
   align-items: center;
@@ -1005,7 +1017,13 @@
   text-align: left;
   cursor: pointer;
 }
-.tl-albums button:hover {
+.tl-albums .out {
+  width: auto;
+  flex-shrink: 0;
+  color: #ff9c9c;
+  font-size: 14px;
+}
+.tl-albums button:not(:disabled):hover {
   background: rgba(255, 255, 255, 0.08);
 }
 .tl-albums img,

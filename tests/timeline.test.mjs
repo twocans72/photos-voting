@@ -29,8 +29,8 @@ after(() => app?.stop())
 test('der Admin sieht alle Monate und Bilder, auch ohne Album, mit dem Tag am Aufnahmeort', async () => {
   assert.deepEqual((await admin.req('/api/admin/timeline')).data, [{ month: '2026-11-01', count: 2 }, { month: '2019-02-01', count: 1 }])
   assert.deepEqual((await admin.req('/api/admin/timeline?month=2026-11-01')).data, [
-    { id: LOOSE, ratio: 0.75, video: false, day: '2026-11-15', album: false },
-    { id: IN_ALBUM, ratio: 1.5, video: false, day: '2026-11-14', album: true },
+    { id: LOOSE, ratio: 0.75, video: false, day: '2026-11-15', albums: [] },
+    { id: IN_ALBUM, ratio: 1.5, video: false, day: '2026-11-14', albums: [island.id] },
   ])
   // Archiv, gesperrter Ordner und Papierkorb bleiben draussen
   assert.equal(app.immich.timelineQuery.visibility, 'timeline')
@@ -54,7 +54,7 @@ test('alle anderen bekommen nichts, auch nicht der Admin, der als Gruppe schaut'
   const paths = ['/api/admin/timeline', '/api/admin/timeline?month=2026-11-01', `/api/admin/timeline/${LOOSE}`, `/api/admin/video/${FILM}`]
   for (const c of [anon, member]) {
     for (const p of paths) assert.equal((await c.req(p)).status, 401, p)
-    for (const action of ['trash', 'restore', 'album']) assert.equal((await post(c, { action, ids: [LOOSE], albumId: island.id })).status, 401)
+    for (const action of ['trash', 'restore', 'album', 'unalbum']) assert.equal((await post(c, { action, ids: [LOOSE], albumId: island.id })).status, 401)
     assert.equal((await c.file(`/api/proxy/thumbnail/${LOOSE}`)).status, 404)
   }
   await admin.req('/api/admin/view-as', 'POST', { groupId: pub })
@@ -89,6 +89,16 @@ test('Zu Album hinzufügen: sofort im Album sichtbar, Doppelte werden gezählt',
   assert.equal((await post(admin, { action: 'album', ids: [LOOSE], albumId: 99999 })).status, 404)
   assert.deepEqual((await post(admin, { action: 'album', ids: [LOOSE, IN_ALBUM], albumId: island.id })).data, { added: 1, already: 1 })
   assert.equal((await anon.file(`/api/proxy/thumbnail/${LOOSE}`)).status, 200)
+})
+
+test('Aus Album entfernen: weg aus dem Album, nicht aus Immich', async () => {
+  const trashCalls = () => app.immich.log.filter((l) => l === 'edit DELETE /api/assets').length
+  const before = trashCalls()
+  assert.deepEqual((await post(admin, { action: 'unalbum', ids: [LOOSE, FILM], albumId: island.id })).data, { removed: 1 })
+  assert.equal((await anon.file(`/api/proxy/thumbnail/${LOOSE}`)).status, 404)
+  assert.equal((await anon.file(`/api/proxy/thumbnail/${IN_ALBUM}`)).status, 200)
+  assert.deepEqual((await admin.req('/api/admin/timeline?month=2026-11-01')).data.map((p) => p.albums), [[], [island.id]])
+  assert.equal(trashCalls(), before, 'nichts landet im Papierkorb')
 })
 
 test('zehn falsche Passwörter sperren den Anschluss, die offene Anmeldung läuft weiter', async () => {

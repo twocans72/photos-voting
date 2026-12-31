@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { getViewer } from '@/lib/access'
 import { getDb } from '@/lib/db'
-import { addOwnToAlbum, editConfigured, ImmichApiError, restoreOwn, timelineMonth, timelineMonths, trashOwn } from '@/lib/immich'
+import { addOwnToAlbum, editConfigured, ImmichApiError, removeOwnFromAlbum, restoreOwn, timelineMonth, timelineMonths, trashOwn } from '@/lib/immich'
 import { syncAlbumAssets } from '@/lib/sync'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * Timeline des Betreibers direkt aus Immich, auch Bilder ohne Album. Nur für den
  * Admin, und nicht, solange er die Website als Gruppe ansieht.
  * Ohne `month` alle Monate mit Anzahl, sonst die Bilder dieses Monats
- * (`album`: liegt in einem Album der Website).
+ * (`albums`: in welchen Alben der Website es liegt).
  */
 export async function GET(request: NextRequest) {
   if (!(await getViewer()).all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -22,8 +22,8 @@ export async function GET(request: NextRequest) {
   try {
     const headers = { 'Cache-Control': 'private, no-store' }
     if (!month) return NextResponse.json(await timelineMonths(), { headers })
-    const used = getDb().prepare('SELECT 1 FROM album_assets aa JOIN albums a ON a.id = aa.album_id WHERE aa.asset_id = ? AND a.gone_at IS NULL LIMIT 1')
-    return NextResponse.json((await timelineMonth(month)).map((p) => ({ ...p, album: !!used.get(p.id) })), { headers })
+    const inside = getDb().prepare('SELECT a.id FROM album_assets aa JOIN albums a ON a.id = aa.album_id WHERE aa.asset_id = ? AND a.gone_at IS NULL ORDER BY a.id')
+    return NextResponse.json((await timelineMonth(month)).map((p) => ({ ...p, albums: (inside.all(p.id) as { id: number }[]).map((a) => a.id) })), { headers })
   } catch (err) {
     console.error('[timeline] Immich antwortet nicht:', err)
     return NextResponse.json({ error: 'immich' }, { status: 502 })
@@ -32,13 +32,14 @@ export async function GET(request: NextRequest) {
 
 /**
  * Ausgewählte Bilder ändern. `action`:
- * `trash` = in den Papierkorb von Immich, `restore` = zurückholen, `album` = zum Album `albumId` hinzufügen.
+ * `trash` = in den Papierkorb von Immich, `restore` = zurückholen, `album` = zum Album `albumId` hinzufügen,
+ * `unalbum` = aus diesem Album nehmen (das Bild bleibt in Immich).
  */
 export async function POST(request: NextRequest) {
   if (!(await getViewer()).all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { ids, action, albumId } = await request.json().catch(() => ({}))
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 20000 || !ids.every((id) => typeof id === 'string' && UUID.test(id))) return NextResponse.json({ error: 'ids' }, { status: 400 })
-  if (!['trash', 'restore', 'album'].includes(action)) return NextResponse.json({ error: 'action' }, { status: 400 })
+  if (!['trash', 'restore', 'album', 'unalbum'].includes(action)) return NextResponse.json({ error: 'action' }, { status: 400 })
   if (!editConfigured()) return NextResponse.json({ error: 'no_key' }, { status: 409 })
   try {
     if (action === 'trash') await trashOwn(ids)
@@ -46,8 +47,8 @@ export async function POST(request: NextRequest) {
     else {
       const album = getDb().prepare('SELECT id, immich_id FROM albums WHERE id = ? AND gone_at IS NULL').get(Number(albumId)) as { id: number; immich_id: string } | undefined
       if (!album) return NextResponse.json({ error: 'album' }, { status: 404 })
-      const result = await addOwnToAlbum(album.immich_id, ids)
-      // Die Bilder liegen im Album; hakt nur das Nachführen, holt es der nächste Takt nach
+      const result = action === 'album' ? await addOwnToAlbum(album.immich_id, ids) : { removed: await removeOwnFromAlbum(album.immich_id, ids) }
+      // In Immich ist es geschehen; hakt nur das Nachführen, holt es der nächste Takt nach
       await syncAlbumAssets(album.id, album.immich_id).catch((err) => console.error('[timeline] Album nicht nachgeführt:', err))
       return NextResponse.json(result)
     }
