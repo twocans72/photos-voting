@@ -10,8 +10,8 @@ import { exifLine, imgUrl, Photo } from '@/lib/photo'
 import type { TimelineItem } from '@/lib/immich'
 import { IconAlbum, IconCheck, IconClose, IconNext, IconPrev, IconTrash, SiteFooter, SiteHeader } from '@/components/ui'
 
-/** `album`: liegt in einem Album der Website */
-type Item = TimelineItem & { album: boolean }
+/** `albums`: Alben der Website, in denen es liegt */
+type Item = TimelineItem & { albums: number[] }
 interface Month {
   month: string
   count: number
@@ -36,7 +36,7 @@ interface AdminAlbum {
 }
 
 const HOLD = 450 // ms, bis langes Drücken am Handy auswählt
-const change = (body: { action: 'trash' | 'restore' | 'album'; ids: string[]; albumId?: number }) =>
+const change = (body: { action: 'trash' | 'restore' | 'album' | 'unalbum'; ids: string[]; albumId?: number }) =>
   fetch('/api/admin/timeline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => {
     const d = await r.json().catch(() => ({}))
     return r.ok ? d : Promise.reject(d.error)
@@ -236,10 +236,22 @@ export default function TimelinePage() {
       }, failure)
     setToast({ text: t.tlTrashed(ids.length), undo })
   }
+  /** Hält nach, in welchen Alben die Bilder liegen. */
+  const mark = (items: Item[], next: (albums: number[]) => number[]) => {
+    const ids = new Set(items.map((p) => p.id))
+    setLoaded((l) => Object.fromEntries(Object.entries(l).map(([m, list]) => [m, list.some((p) => ids.has(p.id)) ? list.map((p) => (ids.has(p.id) ? { ...p, albums: next(p.albums) } : p)) : list])))
+  }
+  const removeFrom = async (album: AdminAlbum, items: Item[]) => {
+    const inside = items.filter((p) => p.albums.includes(album.id))
+    const r: { removed: number } = await change({ action: 'unalbum', ids: inside.map((p) => p.id), albumId: album.id })
+    mark(inside, (ids) => ids.filter((id) => id !== album.id))
+    setAsk(null)
+    clear()
+    setToast({ text: t.tlRemoved(r.removed, pick(lang, album.title_de || album.title, album.title_en)), undo: () => addTo(album, inside).catch(failure) })
+  }
   const addTo = async (album: AdminAlbum, items: Item[]) => {
     const r: { added: number; already: number } = await change({ action: 'album', ids: items.map((p) => p.id), albumId: album.id })
-    const inside = new Set(items.map((p) => p.id))
-    setLoaded((l) => Object.fromEntries(Object.entries(l).map(([m, list]) => [m, list.some((p) => inside.has(p.id)) ? list.map((p) => (inside.has(p.id) ? { ...p, album: true } : p)) : list])))
+    mark(items, (ids) => (ids.includes(album.id) ? ids : [...ids, album.id]))
     setAsk(null)
     clear()
     setToast({ text: t.tlAdded(r.added, pick(lang, album.title_de || album.title, album.title_en)) + (r.already ? `, ${t.tlAlready(r.already)}` : '') })
@@ -357,7 +369,7 @@ export default function TimelinePage() {
       )}
       {current && <Large item={current} go={go} onClose={() => setFocus(null)} onAsk={(what) => setAsk({ what, items: [current] })} quiet={!!ask} />}
       {ask?.what === 'trash' && <TrashDialog items={ask.items} onClose={() => setAsk(null)} onYes={() => trash(ask.items).catch(giveUp(failure, setAsk))} />}
-      {ask?.what === 'album' && <AlbumDialog items={ask.items} onClose={() => setAsk(null)} onPick={(a) => addTo(a, ask.items).catch(giveUp(failure, setAsk))} />}
+      {ask?.what === 'album' && <AlbumDialog items={ask.items} onClose={() => setAsk(null)} onPick={(a) => addTo(a, ask.items).catch(giveUp(failure, setAsk))} onRemove={(a) => removeFrom(a, ask.items).catch(giveUp(failure, setAsk))} />}
       {toast && (
         <div className="glass glass-dk toast" role="status">
           {toast.text}
@@ -465,7 +477,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 function TrashDialog({ items, onClose, onYes }: { items: Item[]; onClose: () => void; onYes: () => Promise<void> }) {
   const { t } = useLang()
   const [busy, setBusy] = useState(false)
-  const inAlbum = items.filter((p) => p.album).length
+  const inAlbum = items.filter((p) => p.albums.length > 0).length
   return (
     <Dialog title={t.tlTrashTitle(items.length)} onClose={onClose}>
       <p style={{ margin: 0 }}>{t.tlTrashText}</p>
@@ -490,7 +502,7 @@ function TrashDialog({ items, onClose, onYes }: { items: Item[]; onClose: () => 
   )
 }
 
-function AlbumDialog({ items, onClose, onPick }: { items: Item[]; onClose: () => void; onPick: (a: AdminAlbum) => Promise<void> }) {
+function AlbumDialog({ items, onClose, onPick, onRemove }: { items: Item[]; onClose: () => void; onPick: (a: AdminAlbum) => Promise<void>; onRemove: (a: AdminAlbum) => Promise<void> }) {
   const { t, lang } = useLang()
   const [albums, setAlbums] = useState<AdminAlbum[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -508,10 +520,12 @@ function AlbumDialog({ items, onClose, onPick }: { items: Item[]; onClose: () =>
         {failed ? t.timelineFailed : !albums ? t.loading : null}
         {shown.map((a) => {
           const name = pick(lang, a.title_de || a.title, a.title_en)
+          const inside = items.filter((p) => p.albums.includes(a.id)).length
           return (
+            <div key={a.id}>
             <button
-              key={a.id}
-              disabled={busy}
+              className="add"
+              disabled={busy || inside === items.length}
               onClick={() => {
                 setBusy(true)
                 onPick(a)
@@ -524,9 +538,24 @@ function AlbumDialog({ items, onClose, onPick }: { items: Item[]; onClose: () =>
                 <small>
                   {name !== a.title && `${a.title} · `}
                   {!a.is_visible ? t.searchHidden : a.groups.length ? t.tlSeenBy(a.groups.join(', ')) : t.tlOnlyYou}
+                  {inside > 0 && <b> · {items.length === 1 ? t.tlInside : t.tlSomeInside(inside)}</b>}
                 </small>
               </span>
             </button>
+            {inside > 0 && (
+              <button
+                className="out"
+                disabled={busy}
+                aria-label={`${t.tlRemove}: ${name}`}
+                onClick={() => {
+                  setBusy(true)
+                  onRemove(a)
+                }}
+              >
+                {t.tlRemove}
+              </button>
+            )}
+            </div>
           )
         })}
         {albums && !shown.length && t.searchNothing}

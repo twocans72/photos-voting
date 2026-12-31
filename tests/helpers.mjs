@@ -84,6 +84,15 @@ function fakeImmich(albums) {
           return { id, success: true }
         }))
       }
+      if (hit && hit[2] === 'assets' && req.method === 'DELETE') {
+        if (!edit) return refuse(403)
+        const album = albums.find((a) => a.id === hit[1])
+        return json(JSON.parse(body).ids.map((id) => {
+          if (!album.assets.includes(id)) return { id, success: false, error: 'not_found' }
+          album.assets.splice(album.assets.indexOf(id), 1)
+          return { id, success: true }
+        }))
+      }
       if (req.url === '/api/assets' && req.method === 'POST') {
         if (!guest) return refuse(403)
         const form = await new Response(raw, { headers: { 'content-type': req.headers['content-type'] } }).formData()

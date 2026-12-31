@@ -197,6 +197,21 @@ export function PhotoRights({ albumId, version }: { albumId: string; version: nu
     setBusy(false)
   }
 
+  // Beiträge nicht: Ausserhalb eines Albums sähe sie niemand mehr, auch nicht, wer sie hochgeladen hat
+  const chosenOwn = (photos || []).filter((p) => !p.contributed && selected.has(p.id))
+  const takeOut = async () => {
+    const n = chosenOwn.length
+    const what = `${n} ${n === 1 ? 'Bild' : 'Bilder'}`
+    if (!confirm(`${what} aus diesem Album entfernen? In Immich ${n === 1 ? 'bleibt es' : 'bleiben sie'} erhalten.`)) return
+    setBusy(true)
+    const err = await send('/api/admin/timeline', 'POST', { action: 'unalbum', ids: chosenOwn.map((p) => p.id), albumId: Number(albumId) })
+    await load()
+    if (!err) setSelected(new Set())
+    const known: Record<string, string> = { no_key: 'Auf dem Server fehlt IMMICH_EDIT_API_KEY.', key_rights: 'Immich hat abgelehnt: IMMICH_EDIT_API_KEY braucht albumAsset.delete.', immich: 'Immich antwortet nicht.', Unauthorized: 'Stelle auf der Website «Ansehen als» zuerst auf «Admin (alles)».' }
+    setMessage(err ? { text: known[err] || err, bad: true } : { text: `${what} aus dem Album entfernt` })
+    setBusy(false)
+  }
+
   if (!photos) return <p className={`py-8 text-center ${message ? 'text-red-400' : 'text-text-muted'}`}>{message?.text || 'Laden…'}</p>
 
   const chip = (on: boolean) => `px-3 py-1 text-xs border transition-colors ${on ? 'border-accent text-accent' : 'border-surface-3 text-text-muted hover:text-text-secondary'}`
@@ -235,6 +250,11 @@ export function PhotoRights({ albumId, version }: { albumId: string; version: nu
           <span className="text-text-primary">{selected.size} ausgewählt</span>
           <button className="text-text-muted hover:text-accent text-xs" onClick={() => setSelected(new Set(shown.map((p) => p.id)))}>alle {shown.length} auswählen</button>
           <button className="text-text-muted hover:text-accent text-xs" onClick={() => setSelected(new Set())}>Auswahl aufheben</button>
+          {chosenOwn.length > 0 && (
+            <button className="text-red-400 text-xs disabled:opacity-50" disabled={busy} onClick={takeOut}>
+              {chosenOwn.length === selected.size ? 'Aus Album entfernen' : `${chosenOwn.length} davon aus Album entfernen`}
+            </button>
+          )}
           {chosenContributions.length > 0 && (
             <button className="text-red-400 text-xs disabled:opacity-50" disabled={busy} onClick={remove}>
               {chosenContributions.length === selected.size ? 'Beiträge löschen' : `${chosenContributions.length} Beiträge davon löschen`}
