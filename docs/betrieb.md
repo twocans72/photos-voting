@@ -15,6 +15,7 @@ Stand: 28.12.2026 (Suche mit Filtern).
 - Die Admin-Liste filtert standardmässig auf «`photos_…` und sichtbare»; «Nur sichtbare» und «Alle» stehen daneben. Der Filter wird im Browser gemerkt, Sortieren per Ziehen geht auch gefiltert.
 - Beim Umbau am 14.12.2026 haben alle bestehenden Alben ihren damaligen Immich-Namen und ihre Beschreibung als deutsche Fassung übernommen.
 - Fehlt ein Album beim Sync in Immich, wird es gelöscht, wenn niemand es bewertet oder als Favorit hat. Sonst bekommt es `gone_at`, ist öffentlich weg und erscheint im Admin nur unter «Alle» mit «Nicht mehr in Immich». Liefert Immich gar keine Alben, wird nichts gelöscht.
+- Zwei Alben zusammenlegen: `node scripts/merge-album.js <quelle> <ziel>` zeigt, was geschähe, `--apply` führt es aus (vorher die Datenbank sichern). Texte, Stimmen, Favoriten, Verlosung und Reihenfolge gehen ans Ziel, die Bilder der Quelle bekommen dort «+ Öffentlich», der Rest des Ziels bleibt, wie er ist. Fehlende Bilder kommen in Immich ins Zielalbum. Die Quelle wird nur ausgeschaltet, ihr alter Link führt zum Ziel (`album_moved`), und es geht keine Mail raus.
 - Schema und Migrationen: `scripts/migrate.js`, läuft bei jedem Containerstart.
 
 ## Gruppen und Rechte

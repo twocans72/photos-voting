@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { communityLevels, EMOJI, Photo, Stats } from '@/lib/photo'
 import { useLang } from '@/lib/LanguageContext'
@@ -32,6 +32,7 @@ type Mode = 'mine' | 'all'
 
 export default function AlbumPage() {
   const id = useParams().id as string
+  const router = useRouter()
   const { t, lang } = useLang()
   const { user, ready, openLogin } = useSession()
 
@@ -83,7 +84,11 @@ export default function AlbumPage() {
   const loadRatings = useCallback(async () => {
     const r = await fetch(`/api/albums/${id}/ratings`, { cache: 'no-store' })
     if (!r.ok) {
-      if (r.status === 404) setError({ notFound: true })
+      if (r.status !== 404) return
+      // Zusammengelegtes Album: alte Links führen zum neuen
+      const { moved } = await r.json().catch(() => ({ moved: null }))
+      if (moved) router.replace(`/album/${moved}${window.location.search}${window.location.hash}`)
+      else setError({ notFound: true })
       return
     }
     const data = await r.json()
@@ -100,7 +105,7 @@ export default function AlbumPage() {
       if (saved === 'mine' || saved === 'all') setMode(saved)
       else if (Object.keys(data.mine).length === 0 && data.total >= 5) setMode('all')
     }
-  }, [id])
+  }, [id, router])
 
   useEffect(() => {
     if (ready) loadRatings().catch(() => {})

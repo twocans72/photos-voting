@@ -86,10 +86,11 @@ export function albumSql(viewer: Viewer, album: string): string {
     OR EXISTS (SELECT 1 FROM album_assets va WHERE va.album_id = ${album} AND ${assetSql(viewer, 'va.asset_id', 'va.album_id')}))`
 }
 
-/** Titelbild für diesen Betrachter: das aus Immich, sonst sein bestbewertetes erlaubtes Bild. */
+/** Titelbild für diesen Betrachter: das aus Immich, sonst das Ersatzbild, sonst sein bestbewertetes erlaubtes Bild. */
 export function coverSql(viewer: Viewer, albumAlias: string): string {
   const allowed = `SELECT ca.asset_id FROM album_assets ca WHERE ca.album_id = ${albumAlias}.id AND ${assetSql(viewer, 'ca.asset_id', 'ca.album_id')}`
   return `COALESCE((${allowed} AND ca.asset_id = ${albumAlias}.cover_asset_id),
+    (${allowed} AND ca.asset_id = ${albumAlias}.cover_fallback),
     (${allowed} ORDER BY (SELECT AVG(cr.value) FROM ratings cr WHERE cr.asset_id = ca.asset_id) DESC, ca.asset_id LIMIT 1))`
 }
 
@@ -101,6 +102,12 @@ export function countSql(viewer: Viewer, album: string): string {
 /** Offenes Album, wenn der Betrachter es sehen darf. Sonst undefined, ohne zu verraten, ob es existiert. */
 export function findAlbum<T>(viewer: Viewer, id: string | number): T | undefined {
   return getDb().prepare(`SELECT a.* FROM albums a WHERE a.id = ? AND ${openSql(viewer)} AND ${albumSql(viewer, 'a.id')}`).get(id) as T | undefined
+}
+
+/** Neues Zuhause eines zusammengelegten Albums, wenn der Betrachter es sehen darf. */
+export function movedTo(viewer: Viewer, id: string | number): number | null {
+  const row = getDb().prepare('SELECT new_id FROM album_moved WHERE old_id = ?').get(id) as { new_id: number } | undefined
+  return row && findAlbum(viewer, row.new_id) ? row.new_id : null
 }
 
 /** Alle Bilder eines Albums, die der Betrachter sieht. */
