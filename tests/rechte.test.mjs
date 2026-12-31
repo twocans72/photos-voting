@@ -235,6 +235,41 @@ test('neue Bilder ohne Ausnahme sind sofort für die Gruppen des Albums da', asy
   assert.ok(!(await ids(anon, svalbard)).includes(NEW))
 })
 
+test('«Zusätzlich für diese Gruppen» nimmt niemandem etwas weg und folgt dem Album', async () => {
+  const set = (body) => admin.req('/api/admin/photos', 'POST', { assetIds: [BEAR], ...body })
+  const album = (groupIds) => admin.req(`/api/admin/albums/${svalbard}/groups`, 'PUT', { groupIds })
+  const who = async (asset = BEAR) => Promise.all([anon, stranger, family, traveller].map((c) => sees(c, asset)))
+  const row = async (asset = BEAR) => {
+    const { groups, extra } = (await admin.req(`/api/admin/albums/${svalbard}/photos`)).data.photos.find((p) => p.id === asset)
+    return { groups, extra }
+  }
+  await album([fam])
+  assert.deepEqual(await who(), [false, false, true, false])
+  assert.equal((await set({ groups: [trav], add: true })).status, 200)
+  assert.deepEqual(await who(), [false, false, true, true])
+  assert.deepEqual(await row(), { groups: [trav], extra: true })
+  assert.ok(!(await ids(traveller, svalbard)).includes(uuid(6)), 'die übrigen Bilder des Albums bleiben ihnen verborgen')
+
+  await album([]) // das Album verliert die Familie, das Bild folgt
+  assert.deepEqual(await who(), [false, false, false, true])
+  await album([fam])
+  await set({ groups: [trav] }) // «Nur für diese Gruppen» ersetzt wie bisher
+  assert.deepEqual([await who(), await row()], [[false, false, false, true], { groups: [trav], extra: false }])
+  await set({ groups: [fam], add: true }) // zu einer Ausnahme dazu
+  assert.deepEqual([await who(), (await row()).extra], [[false, false, true, true], false])
+  await set({ groups: [] })
+  await set({ groups: [trav], add: true }) // «nur ich» plus Mitreisende, nicht plus Album
+  assert.deepEqual(await who(), [false, false, false, true])
+  await set({ groups: null })
+  await set({ groups: [pub], add: true })
+  assert.deepEqual(await who(), [true, true, true, true])
+
+  for (const groups of [[], null, undefined]) assert.equal((await set({ groups, add: true })).status, 400)
+  await set({ groups: null })
+  assert.deepEqual([await who(), await row()], [[false, false, true, false], { groups: null, extra: false }])
+  await album([fam, trav])
+})
+
 test('eine gelöschte Gruppe macht nichts öffentlich', async () => {
   await admin.req(`/api/admin/groups/${trav}`, 'DELETE')
   assert.ok(!(await ids(family, svalbard)).includes(CREW))

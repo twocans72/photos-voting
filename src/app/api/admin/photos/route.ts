@@ -10,6 +10,7 @@ import { validGroupIds } from '@/lib/groups'
 /**
  * Rechte und Namen für mehrere Bilder auf einmal.
  * `groups`: null = wie Album, [] = nur der Admin, sonst genau diese Gruppen.
+ * `add`: true = diese Gruppen zusätzlich zu dem, was schon gilt (Album oder Ausnahme).
  * `credit`: Name, von wem das Foto ist; null oder leer = Standardname.
  */
 export async function POST(request: NextRequest) {
@@ -19,6 +20,7 @@ export async function POST(request: NextRequest) {
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 20000 || !ids.every((i) => typeof i === 'string')) return NextResponse.json({ error: 'Keine Bilder gewählt' }, { status: 400 })
   const groups = body.groups === undefined || body.groups === null ? null : validGroupIds(body.groups)
   if (body.groups !== undefined && body.groups !== null && !groups) return NextResponse.json({ error: 'Unbekannte Gruppe' }, { status: 400 })
+  if (body.add && !groups?.length) return NextResponse.json({ error: 'Keine Gruppe gewählt' }, { status: 400 })
 
   const db = getDb()
   const known = db.prepare('SELECT 1 FROM album_assets WHERE asset_id = ?')
@@ -27,12 +29,12 @@ export async function POST(request: NextRequest) {
   db.transaction(() => {
     if (body.groups !== undefined) {
       const clear = db.prepare('DELETE FROM asset_access WHERE asset_id = ?') // nimmt asset_groups mit
-      const mark = db.prepare('INSERT INTO asset_access (asset_id, updated_at) VALUES (?, ?)')
-      const allow = db.prepare('INSERT INTO asset_groups (asset_id, group_id) VALUES (?, ?)')
+      const mark = db.prepare('INSERT OR IGNORE INTO asset_access (asset_id, updated_at, extra) VALUES (?, ?, ?)')
+      const allow = db.prepare('INSERT OR IGNORE INTO asset_groups (asset_id, group_id) VALUES (?, ?)')
       for (const id of ids) {
-        clear.run(id)
+        if (!body.add) clear.run(id)
         if (!groups) continue
-        mark.run(id, Date.now())
+        mark.run(id, Date.now(), body.add ? 1 : 0) // eine bestehende Ausnahme bleibt, was sie ist
         for (const g of groups) allow.run(id, g)
       }
     }

@@ -64,7 +64,7 @@ export function choices(email: string, albumId: number): Choice[] {
 export function contributionsOf(userId: number, albumId?: number): Contribution[] {
   const rows = getDb()
     .prepare(
-      `SELECT c.asset_id AS id, EXISTS (SELECT 1 FROM asset_access x WHERE x.asset_id = c.asset_id) AS custom,
+      `SELECT c.asset_id AS id, EXISTS (SELECT 1 FROM asset_access x WHERE x.asset_id = c.asset_id AND x.extra = 0) AS custom,
         (SELECT GROUP_CONCAT(g.group_id) FROM asset_groups g WHERE g.asset_id = c.asset_id) AS group_ids
        FROM contributions c WHERE c.user_id = ? AND (? IS NULL OR EXISTS (SELECT 1 FROM album_assets a WHERE a.asset_id = c.asset_id AND a.album_id = ?))
        ORDER BY c.created_at DESC, c.rowid DESC`

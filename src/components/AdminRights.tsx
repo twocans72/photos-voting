@@ -14,6 +14,7 @@ interface PhotoRow {
   credit: string | null
   contributed: boolean // über die Website hochgeladen
   groups: number[] | null // null = wie Album, [] = nur du
+  extra: boolean // groups gelten zusätzlich zu denen des Albums
 }
 
 async function send(url: string, method: string, body: unknown): Promise<string | null> {
@@ -160,7 +161,7 @@ export function PhotoRights({ albumId }: { albumId: string }) {
     last.current = null
   }
 
-  const apply = async (body: { groups?: number[] | null; credit?: string | null }, text: string) => {
+  const apply = async (body: { groups?: number[] | null; add?: boolean; credit?: string | null }, text: string) => {
     setBusy(true)
     const n = selected.size
     const err = await send('/api/admin/photos', 'POST', { assetIds: Array.from(selected), ...body })
@@ -223,6 +224,7 @@ export function PhotoRights({ albumId }: { albumId: string }) {
             </label>
           ))}
           <button className="btn-primary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none || pick.length === 0} onClick={() => apply({ groups: pick }, `sichtbar für ${pick.map(nameOf).join(', ')}`)}>Nur für diese Gruppen</button>
+          <button className="btn-secondary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none || pick.length === 0} title="Wer die Bilder heute sieht, sieht sie weiterhin" onClick={() => apply({ groups: pick, add: true }, `zusätzlich sichtbar für ${pick.map(nameOf).join(', ')}`)}>Zusätzlich für diese Gruppen</button>
           <button className="btn-secondary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none} onClick={() => apply({ groups: [] }, 'nur für dich')}>Nur ich</button>
           <button className="btn-secondary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none} onClick={() => apply({ groups: null }, 'wie das Album')}>Wie Album</button>
         </div>
@@ -244,7 +246,7 @@ export function PhotoRights({ albumId }: { albumId: string }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/api/proxy/thumbnail/${p.id}`} alt="" loading="lazy" draggable={false} className="w-full object-cover bg-surface-2" style={{ aspectRatio: '4 / 3' }} />
               <span className="block px-1 py-1 text-xs truncate">
-                {p.groups === null ? <span className="text-text-muted">wie Album</span> : p.groups.length === 0 ? <span className="text-red-400">nur ich</span> : <span className="text-yellow-400">{p.groups.map(nameOf).join(', ')}</span>}
+                {p.groups === null ? <span className="text-text-muted">wie Album</span> : p.groups.length === 0 ? <span className="text-red-400">nur ich</span> : <span className="text-yellow-400">{p.extra && 'wie Album + '}{p.groups.map(nameOf).join(', ')}</span>}
                 {p.credit && <span className="text-text-secondary"> · {p.credit}</span>}
               </span>
             </button>

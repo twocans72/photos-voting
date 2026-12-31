@@ -224,7 +224,7 @@ if (!db.prepare(`SELECT value FROM settings WHERE key = 'ratings_v1'`).get()) {
 // ── Gruppen und Rechte (2026-12) ──
 // Das Album gibt die Gruppen vor (album_groups). Steht ein Bild in asset_access,
 // gelten stattdessen nur seine eigenen Gruppen (asset_groups); ohne Gruppe sieht
-// es nur der Admin. Mitglieder hängen an der E-Mail-Adresse, damit man sie vor
+// es nur der Admin. Mit extra = 1 kommen sie zu denen des Albums dazu. Mitglieder hängen an der E-Mail-Adresse, damit man sie vor
 // der ersten Anmeldung eintragen kann.
 db.exec(`
   CREATE TABLE IF NOT EXISTS groups (
@@ -329,6 +329,11 @@ db.exec(`
 if (!hasColumn('groups', 'can_people')) {
   db.exec(`ALTER TABLE groups ADD COLUMN can_people INTEGER NOT NULL DEFAULT 0`)
   console.log('✅ Migrated groups: added can_people column')
+}
+// extra = 1: Die Gruppen am Bild gelten zusätzlich zu denen des Albums statt an ihrer Stelle.
+if (!hasColumn('asset_access', 'extra')) {
+  db.exec(`ALTER TABLE asset_access ADD COLUMN extra INTEGER NOT NULL DEFAULT 0`)
+  console.log('✅ Migrated asset_access: added extra column')
 }
 
 console.log('✅ Database migrated:', dbPath)

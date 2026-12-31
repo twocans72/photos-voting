@@ -68,9 +68,9 @@ export function assetSql(viewer: Viewer, asset: string, album: string): string {
   if (viewer.all) return '1'
   const ids = idList(viewer)
   const own = Number.isInteger(viewer.userId) ? `EXISTS (SELECT 1 FROM contributions con WHERE con.asset_id = ${asset} AND con.user_id = ${viewer.userId}) OR ` : ''
-  return `(${own}CASE WHEN EXISTS (SELECT 1 FROM asset_access acc WHERE acc.asset_id = ${asset})
-    THEN EXISTS (SELECT 1 FROM asset_groups asg WHERE asg.asset_id = ${asset} AND asg.group_id IN (${ids}))
-    ELSE EXISTS (SELECT 1 FROM album_groups alg WHERE alg.album_id = ${album} AND alg.group_id IN (${ids})) END)`
+  return `(${own}EXISTS (SELECT 1 FROM asset_groups asg WHERE asg.asset_id = ${asset} AND asg.group_id IN (${ids}))
+    OR (NOT EXISTS (SELECT 1 FROM asset_access acc WHERE acc.asset_id = ${asset} AND acc.extra = 0)
+      AND EXISTS (SELECT 1 FROM album_groups alg WHERE alg.album_id = ${album} AND alg.group_id IN (${ids}))))`
 }
 
 /** SQL-Bedingung «Album `a` ist offen»: eingeschaltet und in Immich vorhanden. Der Admin sieht auch die ausgeschalteten. */
