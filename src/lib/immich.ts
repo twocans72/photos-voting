@@ -52,6 +52,7 @@ export interface ImmichAsset {
     fileSizeInByte?: number | null
   }
   // nur in der Einzelabfrage
+  owner?: { name: string } | null
   tags?: { name: string; value: string }[]
   people?: { name: string; isHidden: boolean }[]
 }

@@ -37,6 +37,7 @@ function fakeImmich(albums) {
     return {
       id,
       ownerId: im.guest.has(id) ? GUEST : OWNER,
+      owner: im.guest.has(id) ? { name: 'Gäste' } : null,
       type: 'IMAGE',
       originalFileName: `IMG_${i}.jpg`,
       fileCreatedAt: date,

@@ -82,6 +82,21 @@ test('ausgeschaltete Alben sieht nur der Admin, auf keinem Weg sonst jemand', as
   assert.equal(app.immich.smart, undefined, 'Immich wird für ein fremdes Album gar nicht gefragt')
 })
 
+test('von wem ein Bild ist, sagt Immich; ein von Hand gesetzter Name geht vor', async () => {
+  app.immich.meta.set(ICE, { ...app.immich.meta.get(ICE), ownerId: uuid(702), owner: { name: 'Rea' } })
+  app.db.prepare('UPDATE asset_meta SET read_at = 0 WHERE asset_id = ?').run(ICE)
+  await app.tick()
+  const inAlbum = async () => (await anon.req(`/api/albums/${island}/assets`)).data.find((p) => p.id === ICE).by
+  assert.equal(await inAlbum(), 'Rea')
+  assert.equal((await one(anon, ICE)).by, 'Rea')
+  assert.equal((await one(anon, BEAR)).by, 'Renzo')
+  await admin.req('/api/admin/photos', 'POST', { assetIds: [ICE], credit: 'Anna' })
+  assert.equal(await inAlbum(), 'Anna')
+  assert.equal((await one(anon, ICE)).by, 'Anna')
+  await admin.req('/api/admin/photos', 'POST', { assetIds: [ICE], credit: null })
+  assert.equal(await inAlbum(), 'Rea')
+})
+
 test('ein Bild in zwei Alben verrät das nicht erlaubte nicht', async () => {
   assert.deepEqual((await one(anon, BEAR)).albums, [island])
   assert.deepEqual((await found(anon)).albums.map((a) => a.title), ['Island'])

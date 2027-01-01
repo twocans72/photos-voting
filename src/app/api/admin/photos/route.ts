@@ -14,7 +14,7 @@ const CHANGES = ['show', 'unshow', 'hide', 'unhide']
  * `groups`: null = wie Album, [] = nur der Admin, sonst genau diese Gruppen.
  * `change` + `group`: eine Gruppe zusätzlich zulassen (`show`) oder ausnehmen (`hide`), mit
  *   `unshow`/`unhide` zurück. Das Bild folgt sonst weiter dem Album; hat es feste Gruppen, ändern sich diese.
- * `credit`: Name, von wem das Foto ist; null oder leer = Standardname.
+ * `credit`: Name, von wem das Foto ist; null oder leer = Name aus Immich.
  */
 export async function POST(request: NextRequest) {
   if (!(await getAdminFromRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

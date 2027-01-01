@@ -12,6 +12,8 @@ interface Group {
 interface PhotoRow {
   id: string
   credit: string | null
+  /** Besitzer in Immich */
+  owner: string | null
   video: boolean
   contributed: boolean // über die Website hochgeladen
   /** null = wie Album. `follows`: folgt dem Album, plus `groups`, ohne `hidden`; sonst sehen es genau `groups`. */
@@ -290,7 +292,7 @@ export function PhotoRights({ albumId, version }: { albumId: string; version: nu
           <input id="credit" list="credit-names" value={credit} maxLength={80} onChange={(e) => setCredit(e.target.value)} className="bg-surface-2 border border-surface-3 px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent" />
           <datalist id="credit-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
           <button className="btn-primary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none || !credit.trim()} onClick={() => apply({ credit: credit.trim() }, `Foto von ${credit.trim()}`)}>Namen setzen</button>
-          <button className="btn-secondary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none} onClick={() => apply({ credit: null }, 'Standardname')}>Standardname</button>
+          <button className="btn-secondary text-xs py-1.5 px-4 disabled:opacity-50" disabled={none} onClick={() => apply({ credit: null }, 'Name aus Immich')}>Name aus Immich</button>
         </div>
       </div>
 
@@ -314,7 +316,7 @@ export function PhotoRights({ albumId, version }: { albumId: string; version: nu
                 ) : (
                   <span className="text-text-muted">wie Album</span>
                 )}
-                {p.credit && <span className="text-text-secondary"> · {p.credit}</span>}
+                {(p.credit || p.owner) && <span className="text-text-secondary"> · {p.credit || p.owner}</span>}
               </span>
             </button>
           )

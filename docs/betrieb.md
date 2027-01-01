@@ -29,7 +29,7 @@ Wer was sieht, entscheidet allein `src/lib/access.ts`. Jede Abfrage, die Bilder,
 - **Mitglieder** (`group_members`) hängen an der E-Mail-Adresse, nicht am Konto; man kann sie vor der ersten Anmeldung eintragen. Dabei geht keine Mail hinaus. Der Einladungslink (`/beitreten?t=…`) nimmt auf, wer sich anmeldet.
 - **Admin** ist die Anmeldung unter `/admin`, nicht dein Konto. In diesem Browser siehst du auf der Website alles und kannst unten links «Ansehen als» wählen. Dein Konto auf anderen Geräten sieht nur, was seine Gruppen dürfen; trag dich dort selbst ein.
 - **Bilder** gibt der Proxy nur an Leute, die sie sehen dürfen, und nur für den eigenen Browser-Speicher (`private`, ein Tag). Wer ein Bild schon geladen hatte, kann es nach einem Entzug bis zu einem Tag lang noch im Browser haben. Titelbilder in Mails tragen einen signierten Link (60 Tage, nur dieses Vorschaubild); er hängt an `NEXTAUTH_SECRET`.
-- **Name am Foto:** `asset_credits`, sonst der Standardname aus `settings.photographer`, beides im Admin.
+- **Name am Foto:** zuerst der Name aus `asset_credits` (im Admin von Hand gesetzt, bei Beiträgen der des Kontos), dann der Benutzer, dem das Bild in Immich gehört (dort «Geteilt von», `asset_meta.owner`), sonst `settings.photographer`. Ein neuer Name in Immich kommt innert eines Tages an, bei neuen Bildern innert 10 Minuten. Beiträge gehören in Immich alle «Gäste», dieser Name erscheint nie.
 - **Umstellung:** Beim ersten Start wurden alle sichtbaren Alben «Öffentlich» (`settings.groups_v1`).
 
 ## Suche
