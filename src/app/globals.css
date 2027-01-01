@@ -1235,9 +1235,10 @@
 .selecting .tile .tl-check {
   opacity: 1;
 }
-@media (hover: none) {
+/* Am Handy gibt es kein Überfahren, und Halten bewertet: das Häkchen bleibt darum sichtbar */
+@media (hover: none), (pointer: coarse) {
   .wall:not(.selecting) .tl-check {
-    display: none;
+    opacity: 0.75;
   }
 }
 .selecting .tile.pickable .hit {
