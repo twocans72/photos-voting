@@ -93,7 +93,7 @@ export default function GroupsPage() {
             act('/api/admin/photographer', 'PUT', { name: photographer }, 'Name gespeichert')
           }}
         >
-          <label htmlFor="photographer" className="text-text-muted text-xs uppercase tracking-widest">Name am Foto, wenn kein anderer gesetzt ist</label>
+          <label htmlFor="photographer" className="text-text-muted text-xs uppercase tracking-widest">Name am Foto, solange Immich keinen liefert</label>
           <div className="flex gap-3 mt-2">
             <input id="photographer" className={input + ' flex-1'} value={photographer} maxLength={80} onChange={(e) => setPhotographer(e.target.value)} />
             <button className="btn-secondary text-xs py-1.5 px-4" disabled={!photographer.trim()}>Speichern</button>

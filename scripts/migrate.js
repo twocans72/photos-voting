@@ -408,5 +408,11 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS video_uploads_user ON video_uploads(user_id);
 `)
 
+// owner: Name des Benutzers, dem das Bild in Immich gehört. Der nächste Takt liest dafür alle Bilder neu.
+if (!hasColumn('asset_meta', 'owner')) {
+  db.exec(`ALTER TABLE asset_meta ADD COLUMN owner TEXT; UPDATE asset_meta SET read_at = 0`)
+  console.log('✅ Migrated asset_meta: added owner column')
+}
+
 console.log('✅ Database migrated:', dbPath)
 db.close()

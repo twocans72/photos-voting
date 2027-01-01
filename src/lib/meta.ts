@@ -37,8 +37,8 @@ function store(a: ImmichAsset): void {
   const tags = foreign ? [] : (a.tags || []).filter((t) => !/^(people|personen)\//i.test(t.value)).map((t) => t.name)
   const people = (a.people || []).filter((p) => !p.isHidden).map((p) => p.name || '')
   db.prepare(
-    `INSERT OR REPLACE INTO asset_meta (asset_id, updated_at, read_at, name, date, day, w, h, camera, lens, focal, f, exp, iso, country, place, tags, people)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT OR REPLACE INTO asset_meta (asset_id, updated_at, read_at, name, date, day, w, h, camera, lens, focal, f, exp, iso, country, place, tags, people, owner)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     a.id,
     a.updatedAt || '',
@@ -57,7 +57,9 @@ function store(a: ImmichAsset): void {
     foreign ? null : e.country || null,
     foreign ? null : e.city || null,
     unique(tags),
-    unique(people)
+    unique(people),
+    // Beiträge gehören in Immich alle demselben Benutzer, der sagt nichts über die Person
+    foreign ? null : a.owner?.name?.trim() || null
   )
 }
 
